@@ -2,3 +2,10 @@ venv/
 __pycache__/
 .pytest_cache/
 .pytest_cache/
+# KiCad geçici dosyaları
+*-backups/
+_autosave-*
+~*.lck
+\#auto_saved_files\#
+fp-info-cache
+*.kicad_prl
