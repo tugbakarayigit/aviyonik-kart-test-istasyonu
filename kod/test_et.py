@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--ip", default="127.0.0.1", help="kartın IP adresi")
     ap.add_argument("--sure", type=float, default=30.0, help="telemetri dinleme süresi (s)")
     ap.add_argument("--operator", default="—")
+    ap.add_argument("--seri", default=None, help="kartın etiketindeki seri no (ör. IMU-2026-0001)")
     ap.add_argument("--kaydetme", action="store_true", help="JSON, CSV ve PDF kaydı oluşturma")
     args = ap.parse_args()
 
@@ -55,7 +56,7 @@ def main():
         print(f"          ... {mesaj}")
 
     try:
-        rapor = TestMotoru(ist, args.operator, args.sure).calistir(ilerleme, bilgi)
+        rapor = TestMotoru(ist, args.operator, args.sure, beklenen_seri=args.seri).calistir(ilerleme, bilgi)
     finally:
         ist.kapat()
 

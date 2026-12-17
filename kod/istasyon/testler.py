@@ -112,10 +112,13 @@ def kimlik(b):
     y = b.ist.dut.komut("KIMLIK")
     if y is None:
         return Olcum("yanıt yok", gecti=False)
-    b.seri_no = y.get("seri_no", "")
+    kart_seri = y.get("seri_no", "")
     b.firmware = y.get("firmware")
-    return Olcum(b.seri_no, gecti=bool(re.fullmatch(r"IMU-\d{4}-\d{4}", b.seri_no)),
-                 detay=f"firmware {y.get('firmware')}")
+    format_dogru = bool(re.fullmatch(r"IMU-\d{4}-\d{4}", kart_seri))
+    if b.beklenen_seri and kart_seri != b.beklenen_seri:
+        return Olcum(kart_seri, gecti=False, detay=f"etiketteki seri no: {b.beklenen_seri}")
+    b.seri_no = kart_seri if format_dogru else b.seri_no
+    return Olcum(kart_seri, gecti=format_dogru, detay=f"firmware {y.get('firmware')}")
 
 
 def analiz(alan, **kw):
@@ -267,6 +270,9 @@ def n_seviye(hat):
 
 
 def n_seri(o):
+    if o.detay.startswith("etiketteki"):
+        return (f"Kartın yazılımındaki seri no '{o.deger}', {o.detay} ile eşleşmiyor: yanlış kart takılmış "
+                "ya da kart yanlış numarayla programlanmış.")
     return f"Seri numarası '{o.deger}' IMU-YYYY-NNNN formatında değil: kart programlanırken numara yazılmamış."
 
 

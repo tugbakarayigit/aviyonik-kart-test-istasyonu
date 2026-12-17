@@ -13,7 +13,9 @@ sadece bu dosyadaki sınıflar değiştirilir (ya da yenileri eklenir).
 """
 
 import json
+import queue
 import socket
+import threading
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -46,6 +48,12 @@ class DUTBaglantisi(ABC):
             if p is not None:
                 paketler.append(p)
         return paketler
+
+    def gozlemci_ekle(self, fonksiyon) -> None:
+        """Her telemetri paketi geldiğinde fonksiyon(varış_zamanı, baytlar) çağrılır (ör. canlı grafik)."""
+        if not hasattr(self, "_gozlemciler"):
+            self._gozlemciler = []
+        self._gozlemciler.append(fonksiyon)
 
     def kapat(self) -> None:
         pass
@@ -101,6 +109,11 @@ class OlcumHatasi(Exception):
 # UDP bağlantısı: hem sanal kart hem de aynı protokolü konuşan gerçek ESP32 için
 # ============================================================================
 class UdpDUTBaglantisi(DUTBaglantisi):
+    """Telemetri soketi arka planda sürekli dinlenir: paketler kuyruğa alınır ve gözlemcilere iletilir.
+    Böylece test motoru beklemediği anlarda da (ör. arayüzdeki canlı grafik için) veri akar."""
+
+    KUYRUK_SINIRI = 2000                     # ~200 s'lik telemetri; dolarsa en eski paket atılır
+
     def __init__(self, ip="127.0.0.1", komut_port=5005, tele_port=5006):
         self.adres = (ip, komut_port)
         self.komut_soket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -109,36 +122,64 @@ class UdpDUTBaglantisi(DUTBaglantisi):
             self.tele_soket.bind(("0.0.0.0", tele_port))
         except OSError as e:
             raise OlcumHatasi(
-                f"Telemetri portu {tele_port} kullanımda. izle.py açıksa kapatın.") from e
+                f"Telemetri portu {tele_port} kullanımda. izle.py ya da başka bir istasyon açıksa kapatın.") from e
+        self.tele_soket.settimeout(0.2)
+        self._kuyruk = queue.Queue(maxsize=self.KUYRUK_SINIRI)
+        self._gozlemciler = []
+        self._calisiyor = True
+        self._kilit = threading.Lock()       # komutlar aynı anda tek iş parçacığından gitsin
+        self._dinleyici = threading.Thread(target=self._dinle, daemon=True)
+        self._dinleyici.start()
+
+    def _dinle(self):
+        while self._calisiyor:
+            try:
+                veri, _ = self.tele_soket.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            paket = (time.monotonic(), veri)
+            try:
+                self._kuyruk.put_nowait(paket)
+            except queue.Full:
+                try:
+                    self._kuyruk.get_nowait()
+                except queue.Empty:
+                    pass
+                self._kuyruk.put_nowait(paket)
+            for g in list(self._gozlemciler):
+                try:
+                    g(*paket)
+                except Exception:            # gözlemci hatası telemetriyi durdurmasın
+                    pass
 
     def komut(self, metin, zaman_asimi=1.0):
-        self.komut_soket.settimeout(zaman_asimi)
-        self.komut_soket.sendto(metin.encode("ascii"), self.adres)
-        try:
-            veri, _ = self.komut_soket.recvfrom(4096)
-        except socket.timeout:
-            return None
+        with self._kilit:
+            self.komut_soket.settimeout(zaman_asimi)
+            self.komut_soket.sendto(metin.encode("ascii"), self.adres)
+            try:
+                veri, _ = self.komut_soket.recvfrom(4096)
+            except socket.timeout:
+                return None
         return json.loads(veri.decode("utf-8"))
 
     def telemetri_temizle(self):
-        self.tele_soket.setblocking(False)
         try:
             while True:
-                self.tele_soket.recvfrom(2048)
-        except BlockingIOError:
+                self._kuyruk.get_nowait()
+        except queue.Empty:
             pass
-        finally:
-            self.tele_soket.setblocking(True)
 
     def telemetri_bekle(self, zaman_asimi):
-        self.tele_soket.settimeout(zaman_asimi)
         try:
-            veri, _ = self.tele_soket.recvfrom(2048)
-        except socket.timeout:
+            return self._kuyruk.get(timeout=max(0.0, zaman_asimi))
+        except queue.Empty:
             return None
-        return time.monotonic(), veri
 
     def kapat(self):
+        self._calisiyor = False
+        self._dinleyici.join(timeout=1.0)
         self.komut_soket.close()
         self.tele_soket.close()
 

@@ -16,7 +16,7 @@ from .donanim import Istasyon, OlcumHatasi
 from .testler import ATP_REVIZYON, TESTLER, Olcum, TestTanimi, gecerli_mi, sayi
 
 GECTI, KALDI, ATLANDI, UYGULANMADI = "GEÇTİ", "KALDI", "ATLANDI", "UYGULANMADI"
-YAZILIM_SURUMU = "0.7.0"
+YAZILIM_SURUMU = "0.8.0"
 
 
 @dataclass
@@ -61,11 +61,12 @@ class Rapor:
 class Baglam:
     """Testlerin paylaştığı durum: donanım, seri no, telemetri kaydı."""
 
-    def __init__(self, ist: Istasyon, yakalama_suresi: float, bilgi):
+    def __init__(self, ist: Istasyon, yakalama_suresi: float, bilgi, beklenen_seri=None):
         self.ist = ist
         self.yakalama_suresi = yakalama_suresi
         self.bilgi = bilgi
-        self.seri_no = "BILINMIYOR"
+        self.beklenen_seri = beklenen_seri or None          # kartın etiketindeki / girilen seri no
+        self.seri_no = self.beklenen_seri or "BILINMIYOR"
         self.firmware = None
         self.guc_acilis = None
         self.son_whoami_hata = None
@@ -92,17 +93,22 @@ def degerlendir(t: TestTanimi, o: Olcum) -> bool:
 
 
 class TestMotoru:
-    def __init__(self, ist: Istasyon, operator="—", yakalama_suresi=30.0, testler=TESTLER):
+    def __init__(self, ist: Istasyon, operator="—", yakalama_suresi=30.0, testler=TESTLER,
+                 beklenen_seri=None):
         self.ist = ist
+        self.beklenen_seri = beklenen_seri
         self.operator = operator
         self.yakalama_suresi = yakalama_suresi
         self.testler = testler
 
-    def calistir(self, ilerleme=None, bilgi=None) -> Rapor:
-        """ilerleme(sira, toplam, sonuc) her testten sonra çağrılır (ekran / GUI için)."""
+    def calistir(self, ilerleme=None, bilgi=None, basladi=None) -> Rapor:
+        """Geri çağırmalar (ekran / arayüz için):
+        basladi(sira, toplam, test_tanimi) her test başlarken, ilerleme(sira, toplam, sonuc) her testten
+        sonra, bilgi(mesaj) uzun süren adımlarda çağrılır."""
         ilerleme = ilerleme or (lambda *a: None)
+        basladi = basladi or (lambda *a: None)
         bilgi = bilgi or (lambda m: None)
-        b = Baglam(self.ist, self.yakalama_suresi, bilgi)
+        b = Baglam(self.ist, self.yakalama_suresi, bilgi, self.beklenen_seri)
         rapor = Rapor(seri_no=b.seri_no, ortam=self.ist.ortam, operator=self.operator,
                       baslangic=datetime.now().astimezone().isoformat(timespec="seconds"))
         durduran = None
@@ -111,6 +117,7 @@ class TestMotoru:
         for sira, t in enumerate(self.testler, 1):
             s = TestSonucu(t.id, t.ad, t.grup, t.tp, t.kriter(), t.birim, t.kritik, sonuc=GECTI)
             bas = time.monotonic()
+            basladi(sira, len(self.testler), t)
 
             if durduran is not None:
                 s.sonuc = ATLANDI
@@ -119,10 +126,12 @@ class TestMotoru:
                 s.sonuc = UYGULANMADI
                 s.neden = "Sadece fiziksel test ortamında uygulanır."
             else:
+                olcum_hatasi = None
                 try:
                     o = t.olc(b)
                 except OlcumHatasi as e:
-                    o = Olcum(None, gecti=False, detay=str(e))
+                    olcum_hatasi = str(e)
+                    o = Olcum(None, gecti=False, detay=olcum_hatasi)
                 s.olculen = o.deger
                 s.olculen_metin = sayi(o.deger, t.basamak)
                 s.detay = o.detay
@@ -130,7 +139,11 @@ class TestMotoru:
                     s.sonuc = GECTI
                 else:
                     s.sonuc = KALDI
-                    s.neden = t.neden(o) if t.neden else "Ölçülen değer sınırların dışında."
+                    if olcum_hatasi:
+                        s.neden = (f"Ölçüm yapılamadı ({olcum_hatasi}). Ölçü aletlerinin ve kartın "
+                                   "bağlantısını kontrol et; sanal testte sanal kartın çalıştığından emin ol.")
+                    else:
+                        s.neden = t.neden(o) if t.neden else "Ölçülen değer sınırların dışında."
                     if t.kritik:
                         durduran = t.id
                         rapor.durdurma_nedeni = f"{t.id} ({t.ad}) KALDI"
