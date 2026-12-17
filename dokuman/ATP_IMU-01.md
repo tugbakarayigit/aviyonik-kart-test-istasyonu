@@ -4,155 +4,103 @@
 |---|---|---|---|
 | ATP-IMU01-001 | A (Taslak) | Aralık 2026 | Tuğba Karayiğit |
 
+> Resmî sürüm: `ATP_IMU-01.pdf`. Bu dosya aynı içeriğin GitHub'da okunabilir hâlidir.
+
 ## 1. Amaç ve kapsam
 
-Bu prosedür, üretimden çıkan her IMU-01 kartının kabul edilip edilmeyeceğine karar vermek için uygulanacak testleri tanımlar. Her test için ölçüm yöntemi, kabul sınırları ve geçti/kaldı kriteri verilmiştir.
+Bu prosedür, üretimden çıkan her IMU-01 kartının (ESP32-WROOM-32 + MPU-6050 + AMS1117-3.3) kabul edilip edilmeyeceğine karar vermek için uygulanacak testleri tanımlar. Testler iki ortamda uygulanabilir: **S** (sanal: test istasyonu UDP ile IMU-01 simülatörüne bağlanır) ve **F** (fiziksel: gerçek kart ve ölçü aletleri). Referans belgeler: `kart_tanimi.md`, `test_duzenegi.md`, MPU-6050 ürün belgesi, AMS1117 veri sayfası.
 
-Prosedür iki ortamda uygulanabilir:
+## 2. Test ekipmanı ve koşullar
 
-- **Sanal (S):** Test istasyonu, IMU-01 simülatörüne UDP üzerinden bağlanır. Şu anki proje kapsamı budur.
-- **Fiziksel (F):** Gerçek kart, güç kaynağı, USB-UART dönüştürücü ve ölçü aletleriyle test edilir (hedef, HIL aşaması).
+**Ekipman:** test istasyonu yazılımı (Python); sanal testte IMU-01 simülatörü; fiziksel testte akım sınırlı laboratuvar güç kaynağı, 3,3 V USB-UART dönüştürücü, dijital multimetre, osiloskop (≥ 20 MHz) ve pogo-pin test fikstürü.
 
-## 2. Referans belgeler
+**Koşullar:** 23 ± 5 °C, besleme 5,00 V / akım sınırı 300 mA, sensör testlerinde kart yatay ve hareketsiz (Z ekseni yukarı), ESD bilekliği takılı.
 
-| Belge | İçerik |
-|---|---|
-| `dokuman/kart_tanimi.md` | Bileşenler, netler, test noktaları, seri numarası formatı |
-| `dokuman/test_duzenegi.md` | Test düzeneği diyagramları, TP beklenen değerleri |
-| MPU-6050 Ürün Belgesi (InvenSense) | Sensör kimliği, self-test ve sıfır noktası sınırları |
-| AMS1117 Veri Sayfası | Regülatör çıkış toleransı |
+## 3. Test adımları
 
-## 3. Tanımlar
+**Kabul kriteri:** ölçülen değer “Kabul kriteri” sütunundaki aralıkta veya koşulda ise test **GEÇTİ**, değilse **KALDI**. Test numaraları “ATP-” ön ekiyle kullanılır (ör. ATP-PWR-03). **K** sütununda işaretli testler kritiktir (bkz. Bölüm 4). Ölçümlerde referans TP3 (GND).
 
-| Terim | Açıklama |
-|---|---|
-| ATP | Acceptance Test Procedure (Kabul Test Prosedürü) |
-| DUT | Device Under Test (test edilen kart) |
-| TP | Test Point (test noktası) |
-| GEÇTİ / KALDI | Ölçülen değer sınırlar içindeyse GEÇTİ, dışındaysa KALDI |
-| Kritik test | Başarısız olursa test dizisinin durdurulduğu test (kartı veya düzeneği korumak için) |
 
-## 4. Test ekipmanı
+**1. Ön kontroller (güç verilmeden)**
 
-| Ekipman | Sanal | Fiziksel |
+| No | Test | TP | Ölçüm yöntemi | Kabul kriteri | Ort. | K |
+|---|---|---|---|---|---|---|
+| VIS-01 | Görsel kontrol | — | Lehim köprüsü, eksik/ters bileşen, C1–C2 tantal ve D1 yönü | **Kusur yok** | F | ● |
+| SHT-01 | +5V–GND kısa devre | TP1–TP3 | Güç yokken multimetre ile direnç | **≥ 100 Ω** | F | ● |
+| SHT-02 | +3V3–GND kısa devre | TP2–TP3 | Güç yokken multimetre ile direnç | **≥ 100 Ω** | F | ● |
+
+**2. Güç**
+
+| No | Test | TP | Ölçüm yöntemi | Kabul kriteri | Ort. | K |
+|---|---|---|---|---|---|---|
+| PWR-01 | Boşta besleme akımı | J1 | Güç kaynağı göstergesi, Wi-Fi kapalı | **20 – 120 mA** | S/F | ● |
+| PWR-02 | Giriş gerilimi | TP1 | DC gerilim (TP3 referans) | **4,75 – 5,25 V** | S/F | ● |
+| PWR-03 | Regülatör çıkışı | TP2 | DC gerilim (TP3 referans) | **3,20 – 3,40 V** | S/F | ● |
+| PWR-04 | +3V3 dalgalanması | TP2 | Osiloskop, AC kuplaj | **≤ 50 mVpp** | F |  |
+
+**3. Haberleşme**
+
+| No | Test | TP | Ölçüm yöntemi | Kabul kriteri | Ort. | K |
+|---|---|---|---|---|---|---|
+| COM-01 | Bağlantı kurulumu | J1 | Güç verildikten ilk geçerli pakete kadar süre | **≤ 2,0 s** | S/F | ● |
+| COM-02 | Seri numarası | — | Kimlik paketinden okunur | **IMU-YYYY-NNNN formatı** | S/F |  |
+| COM-03 | Telemetri hızı | — | 30 s'de alınan paket sayısı / 30 | **9,5 – 10,5 Hz** | S/F |  |
+| COM-04 | CRC hata oranı | — | 30 s boyunca CRC-16 hatalı paket oranı | **≤ %1,0** | S/F |  |
+| COM-05 | Paket kaybı | — | Sıra numarası atlamalarından | **≤ %1,0** | S/F |  |
+| UART-01 | UART boşta seviyesi | TP7, TP8 | Haberleşme yokken DC gerilim | **3,00 – 3,40 V** | F |  |
+
+**4. Sensör (kart yatay ve hareketsiz)**
+
+| No | Test | TP | Ölçüm yöntemi | Kabul kriteri | Ort. | K |
+|---|---|---|---|---|---|---|
+| SNS-01 | Sensör kimliği | — | MPU-6050 WHO_AM_I (0x75) yazmacı | **= 0x68** | S/F | ● |
+| SNS-02 | Sensör self-test | — | Üretici self-test, fabrika değerine göre sapma | **± %14** | S/F |  |
+| SNS-03 | Durağan ivme büyüklüğü | — | 100 örnek ort., √(ax²+ay²+az²) | **0,95 – 1,05 g** | S/F |  |
+| SNS-04 | Jiroskop sıfır noktası | — | 100 örnek ortalaması, her eksen | **± 20 °/s** | S/F |  |
+| SNS-05 | İvme gürültüsü | — | 100 örnek std. sapması, her eksen | **≤ 0,01 g** | S/F |  |
+| SNS-06 | Jiroskop gürültüsü | — | 100 örnek std. sapması, her eksen | **≤ 0,20 °/s** | S/F |  |
+| SNS-07 | Donmuş veri | — | Art arda birebir aynı örnek sayısı | **< 10 örnek** | S/F |  |
+| SNS-08 | Sıcaklık sensörü | — | MPU-6050 dahili sıcaklık | **15 – 45 °C** | S/F |  |
+| I2C-01 | I2C boşta seviyesi | TP4, TP5 | Haberleşme yokken DC gerilim | **3,00 – 3,40 V** | F |  |
+
+**5. Fonksiyon**
+
+| No | Test | TP | Ölçüm yöntemi | Kabul kriteri | Ort. | K |
+|---|---|---|---|---|---|---|
+| FNC-01 | LED açık | TP6 | LED_ON komutu sonrası gerilim (sanal: durum bayrağı) | **1,9 – 2,3 V** | S/F |  |
+| FNC-02 | LED kapalı | TP6 | LED_OFF komutu sonrası gerilim (sanal: durum bayrağı) | **≤ 0,2 V** | S/F |  |
+| FNC-03 | Yeniden başlatma | — | RESET komutundan telemetrinin dönmesine kadar süre | **≤ 3,0 s** | S/F |  |
+
+## 4. Test sırası ve kritik testler
+
+Testler tablodaki sırayla uygulanır: ön kontroller → güç → haberleşme → sensör → fonksiyon. **Kısa devre testlerinden (SHT-01/02) biri KALDI ise karta enerji verilmez.** Diğer kritik testlerden biri KALDI ise test dizisi durdurulur ve güç hemen kesilir; çünkü yanlış besleme veya haberleşmesi olmayan bir kartla devam etmek karta ya da düzeneğe zarar verebilir ve sonraki ölçümleri anlamsız kılar. Kritik olmayan bir test KALDI ise dizi devam eder ve tüm hatalar raporda listelenir. Kart yalnızca **tüm testler GEÇTİ** ise kabul edilir.
+
+## 5. Arıza durumunda yapılacaklar
+
+KALDI alan kart “ARIZALI” etiketiyle ayrılır ve sonuç seri numarasıyla kayda geçirilir. Onarımdan sonra ATP **baştan, tam olarak** tekrarlanır. Bir kart en fazla **2 kez** yeniden test edilir; üçüncü başarısızlıkta hurdaya ayrılır ve kayıt altına alınır.
+
+| Kalan test | Olası neden | Yapılacak işlem |
 |---|---|---|
-| Test istasyonu yazılımı (Python) | ✓ | ✓ |
-| IMU-01 simülatörü (sanal DUT) | ✓ | — |
-| Laboratuvar güç kaynağı (5 V, akım sınırlı) | — | ✓ |
-| USB-UART dönüştürücü (3,3 V seviye) | — | ✓ |
-| Dijital multimetre | — | ✓ |
-| Osiloskop (≥ 20 MHz) | — | ✓ |
-| Pogo-pin test fikstürü | — | ✓ |
+| **SHT-01/02** | Tantal kondansatör ters, lehim köprüsü (U1, U3) | **Karta enerji verme.** Polarite ve lehimleri kontrol et, onar. |
+| **PWR-01 yüksek** | Kısa devre, ters bileşen, arızalı ESP32 | Gücü hemen kes. SHT testlerini tekrarla. |
+| **PWR-03** | AMS1117 arızalı/yanlış, C1 eksik, aşırı yük | U3 ve C1'i kontrol et, gerekirse değiştir. |
+| **COM-01** | TX/RX ters, EN hattı (R3/C6), yazılım yüklenmemiş | J1 bağlantısı, EN gerilimi, firmware. |
+| **COM-03/04/05** | Kablo, baud hızı, GND bağlantısı, gürültü | Kabloyu değiştir, GND'yi kontrol et, tekrar test et. |
+| **SNS-01** | U2 (QFN) lehimi, SDA/SCL pull-up (R1/R4), AD0 | Lehimi kontrol et; adres 0x69 ise AD0 bağlantısı. |
+| **SNS-02…08** | Sensör arızası, C4/C5 yanlış değer, titreşim | Ortamı kontrol et, tekrarla; sürerse U2'yi değiştir. |
+| **FNC-01/02** | D1 ters, R2 yanlış değer | D1 yönünü ve R2'yi kontrol et. |
 
-## 5. Test koşulları
+## 6. Hata enjeksiyonu doğrulaması ve kayıt
 
-- Ortam sıcaklığı: 23 ± 5 °C
-- Besleme: 5,00 V, akım sınırı 300 mA
-- Kart, sensör testleri boyunca **yatay ve hareketsiz** durmalıdır (Z ekseni yukarı).
-- Fiziksel testlerde ESD bilekliği kullanılmalıdır.
+Test istasyonunun hataları gerçekten yakaladığını kanıtlamak için simülatöre 8 hata tipi enjekte edilir; her biri en az bir test tarafından yakalanmalıdır. Her test koşusunun sonuçları (seri no, tarih-saat, operatör, yazılım sürümü, ATP revizyonu, her test için ölçülen değer, sınırlar ve sonuç) JSON/CSV olarak kaydedilir ve PDF rapora aktarılır.
 
-## 6. Test adımları
-
-Sütunlar: **ID** test kimliği, **Ort.** uygulanabildiği ortam (S: sanal, F: fiziksel), **Alt / Üst** kabul sınırları, **K** kritik test.
-
-### 6.1 Ön kontroller
-
-| ID | Test | Ort. | Yöntem | Alt | Üst | Birim | K |
-|---|---|---|---|---|---|---|---|
-| ATP-VIS-01 | Görsel kontrol | F | Lehim köprüsü, eksik/ters bileşen, polarite (C1, C2, D1) kontrolü | — | — | GEÇTİ/KALDI | ✓ |
-| ATP-SHT-01 | +5V–GND kısa devre kontrolü | F | Güç yokken multimetre ile direnç ölçümü (TP1–TP3) | 100 | — | Ω | ✓ |
-| ATP-SHT-02 | +3V3–GND kısa devre kontrolü | F | Güç yokken multimetre ile direnç ölçümü (TP2–TP3) | 100 | — | Ω | ✓ |
-
-### 6.2 Güç testleri
-
-| ID | Test | Ort. | Yöntem | Alt | Üst | Birim | K |
-|---|---|---|---|---|---|---|---|
-| ATP-PWR-01 | Boşta besleme akımı | S, F | Güç kaynağı göstergesi; ESP32 boşta, Wi-Fi kapalı | 20 | 120 | mA | ✓ |
-| ATP-PWR-02 | Giriş gerilimi (TP1) | S, F | TP1–TP3 arası DC gerilim | 4,75 | 5,25 | V | ✓ |
-| ATP-PWR-03 | Regülatör çıkışı (TP2) | S, F | TP2–TP3 arası DC gerilim | 3,20 | 3,40 | V | ✓ |
-| ATP-PWR-04 | +3V3 dalgalanması | F | Osiloskop, AC kuplaj, TP2 | — | 50 | mVpp | |
-
-### 6.3 Haberleşme testleri
-
-| ID | Test | Ort. | Yöntem | Alt | Üst | Birim | K |
-|---|---|---|---|---|---|---|---|
-| ATP-COM-01 | Bağlantı kurulumu | S, F | Güç verildikten sonra ilk geçerli telemetri paketine kadar geçen süre | — | 2,0 | s | ✓ |
-| ATP-COM-02 | Seri numarası | S, F | Kimlik paketinden okunur; `IMU-YYYY-NNNN` formatına uymalı | — | — | Format | |
-| ATP-COM-03 | Telemetri hızı | S, F | 30 s boyunca alınan paket sayısı / 30 | 9,5 | 10,5 | Hz | |
-| ATP-COM-04 | CRC hata oranı | S, F | 30 s boyunca CRC-16 doğrulaması başarısız paket oranı | — | 1,0 | % | |
-| ATP-COM-05 | Paket kaybı | S, F | Sıra numarası atlamalarından hesaplanan kayıp oranı | — | 1,0 | % | |
-| ATP-UART-01 | UART boşta seviyeleri (TP7, TP8) | F | Haberleşme yokken DC gerilim | 3,00 | 3,40 | V | |
-
-### 6.4 Sensör testleri
-
-| ID | Test | Ort. | Yöntem | Alt | Üst | Birim | K |
-|---|---|---|---|---|---|---|---|
-| ATP-SNS-01 | Sensör kimliği | S, F | MPU-6050 `WHO_AM_I` (0x75) yazmacı okunur; beklenen 0x68 | 0x68 | 0x68 | hex | ✓ |
-| ATP-SNS-02 | Sensör self-test | S, F | Üretici self-test fonksiyonu; fabrika değerine göre sapma | −14 | +14 | % | |
-| ATP-SNS-03 | Durağan ivme büyüklüğü | S, F | 100 örnek ortalaması, √(ax² + ay² + az²) | 0,95 | 1,05 | g | |
-| ATP-SNS-04 | Jiroskop sıfır noktası | S, F | 100 örnek ortalaması, her eksen ayrı | −20 | +20 | °/s | |
-| ATP-SNS-05 | İvme gürültüsü | S, F | 100 örnek standart sapması, her eksen ayrı | — | 0,01 | g | |
-| ATP-SNS-06 | Jiroskop gürültüsü | S, F | 100 örnek standart sapması, her eksen ayrı | — | 0,20 | °/s | |
-| ATP-SNS-07 | Donmuş veri kontrolü | S, F | Art arda tamamen aynı gelen örnek sayısı | — | 10 | örnek | |
-| ATP-SNS-08 | Sıcaklık sensörü | S, F | MPU-6050 dahili sıcaklık okuması | 15 | 45 | °C | |
-| ATP-I2C-01 | I2C boşta seviyeleri (TP4, TP5) | F | Haberleşme yokken DC gerilim | 3,00 | 3,40 | V | |
-
-### 6.5 Fonksiyon testleri
-
-| ID | Test | Ort. | Yöntem | Alt | Üst | Birim | K |
-|---|---|---|---|---|---|---|---|
-| ATP-FNC-01 | LED açık | S, F | `LED_ON` komutu sonrası TP6 gerilimi (sanalda durum bayrağı) | 1,9 | 2,3 | V | |
-| ATP-FNC-02 | LED kapalı | S, F | `LED_OFF` komutu sonrası TP6 gerilimi (sanalda durum bayrağı) | — | 0,2 | V | |
-| ATP-FNC-03 | Yeniden başlatma | S, F | `RESET` komutundan sonra telemetrinin yeniden gelmesine kadar geçen süre | — | 3,0 | s | |
-
-## 7. Test sırası ve durdurma kuralları
-
-1. Testler bu belgedeki sırayla uygulanır: ön kontroller → güç → haberleşme → sensör → fonksiyon.
-2. **Kritik (K) bir test KALDI sonucu verirse test dizisi durdurulur** ve güç kesilir. Bunun nedeni, kısa devre veya yanlış besleme gerilimiyle devam etmenin karta ya da düzeneğe zarar verebilmesidir.
-3. Kritik olmayan bir test KALDI sonucu verirse dizi devam eder. Tüm hatalar raporda listelenir.
-4. Kart yalnızca **tüm testler GEÇTİ** ise kabul edilir.
-5. KALDI alan kart onarım sonrası en fazla **2 kez** yeniden test edilir. Üçüncü başarısızlıkta kart hurdaya ayrılır ve kayıt altına alınır.
-
-## 8. Hata enjeksiyonu doğrulama matrisi
-
-Test istasyonunun hataları gerçekten yakalayabildiğini kanıtlamak için simülatöre 8 hata tipi enjekte edilir. Her hata, aşağıdaki testlerden en az biri tarafından yakalanmalıdır.
-
-| # | Enjekte edilen hata | Yakalaması beklenen test |
+| # | Enjekte edilen hata | Yakalayan test |
 |---|---|---|
-| 1 | +3V3 gerilim düşümü (ör. 3,05 V) | ATP-PWR-03 |
-| 2 | Yanlış sensör kimliği (ör. 0x00) | ATP-SNS-01 |
-| 3 | Donmuş sensör verisi | ATP-SNS-07 |
-| 4 | Aşırı sensör gürültüsü | ATP-SNS-05, ATP-SNS-06 |
-| 5 | Jiroskop sıfır noktası kayması | ATP-SNS-04 |
-| 6 | CRC bozulması | ATP-COM-04 |
-| 7 | Paket kaybı | ATP-COM-05, ATP-COM-03 |
-| 8 | Haberleşme kesilmesi (zaman aşımı) | ATP-COM-01 |
-
-## 9. Kayıt ve raporlama
-
-Her test koşusu için şu bilgiler JSON ve CSV olarak kaydedilir ve PDF rapora aktarılır:
-
-- Kart seri numarası, tarih-saat, operatör adı, istasyon yazılım sürümü, ATP revizyonu
-- Her test için: ID, ölçülen değer, alt/üst sınır, birim, sonuç (GEÇTİ/KALDI), süre
-- Genel sonuç ve (varsa) durdurma nedeni
-
-Kayıt örneği:
-
-```json
-{
-  "seri_no": "IMU-2026-0001",
-  "atp_rev": "A",
-  "tarih": "2026-12-18T10:30:00+03:00",
-  "operator": "T. Karayiğit",
-  "sonuclar": [
-    {"id": "ATP-PWR-03", "olculen": 3.31, "alt": 3.20, "ust": 3.40, "birim": "V", "sonuc": "GECTI"}
-  ],
-  "genel_sonuc": "GECTI"
-}
-```
-
-## 10. Revizyon geçmişi
-
-| Rev. | Tarih | Açıklama |
-|---|---|---|
-| A | Aralık 2026 | İlk taslak |
+| 1 | +3V3 gerilim düşümü | **PWR-03** |
+| 2 | Yanlış sensör kimliği | **SNS-01** |
+| 3 | Donmuş sensör verisi | **SNS-07** |
+| 4 | Aşırı gürültü | **SNS-05, SNS-06** |
+| 5 | Jiroskop sıfır kayması | **SNS-04** |
+| 6 | CRC bozulması | **COM-04** |
+| 7 | Paket kaybı | **COM-05, COM-03** |
+| 8 | Haberleşme kesilmesi | **COM-01** |
