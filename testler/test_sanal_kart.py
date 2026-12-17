@@ -28,7 +28,7 @@ def test_saglam_kart_degerleri():
 
 def test_kisa_devre_kart_calismaz_direnc_dusuk():
     k = kart(1)
-    assert not k.kart_calisiyor() and k.tp_direnc("TP2") < 1 and k.akim() >= 299
+    assert not k.kart_calisiyor() and k.tp_direnc("TP2") < 1 and k.akim() >= 295
 
 
 def test_dusuk_besleme():

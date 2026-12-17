@@ -10,3 +10,5 @@ _autosave-*
 fp-info-cache
 *.kicad_prl
 kayitlar/uygulama.log
+.coverage
+.coverage
