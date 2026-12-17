@@ -6,11 +6,9 @@ Kullanım (önce başka bir terminalde sanal kartı çalıştırın: python3 kod
 """
 
 import argparse
-import json
 import sys
-from datetime import datetime
-from pathlib import Path
 
+from istasyon import kayit
 from istasyon.donanim import OlcumHatasi, istasyon_olustur
 from istasyon.motor import ATLANDI, GECTI, KALDI, UYGULANMADI, TestMotoru, rapor_sozluk
 
@@ -19,8 +17,6 @@ SIFIRLA, KALIN = "\033[0m", "\033[1m"
 if not sys.stdout.isatty():
     RENK = {k: "" for k in RENK}
     SIFIRLA = KALIN = ""
-
-KAYIT_KLASORU = Path(__file__).resolve().parents[1] / "kayitlar"
 
 
 def renkli(sonuc):
@@ -33,7 +29,7 @@ def main():
     ap.add_argument("--ip", default="127.0.0.1", help="kartın IP adresi")
     ap.add_argument("--sure", type=float, default=30.0, help="telemetri dinleme süresi (s)")
     ap.add_argument("--operator", default="—")
-    ap.add_argument("--kaydetme", action="store_true", help="JSON kaydı oluşturma")
+    ap.add_argument("--kaydetme", action="store_true", help="JSON, CSV ve PDF kaydı oluşturma")
     args = ap.parse_args()
 
     try:
@@ -79,11 +75,14 @@ def main():
                 print(f"           ({s.detay})")
 
     if not args.kaydetme:
-        KAYIT_KLASORU.mkdir(exist_ok=True)
-        zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
-        dosya = KAYIT_KLASORU / f"{rapor.seri_no}_{zaman}.json"
-        dosya.write_text(json.dumps(rapor_sozluk(rapor), ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"\nKayıt: {dosya.relative_to(KAYIT_KLASORU.parent)}")
+        from istasyon.pdf_rapor import pdf_olustur    # matplotlib/reportlab sadece burada gerekir
+        veri = rapor_sozluk(rapor)
+        json_yolu = kayit.json_kaydet(veri)
+        pdf_yolu = pdf_olustur(veri, kayit.RAPOR_KLASORU / f"{kayit.dosya_adi(veri)}.pdf")
+        csv_yolu = kayit.csv_ekle(kayit.ozet_satiri(veri, json_yolu, pdf_yolu))
+        print()
+        for ad, yol in (("Kayıt (JSON)", json_yolu), ("Rapor (PDF) ", pdf_yolu), ("Özet (CSV)  ", csv_yolu)):
+            print(f"{ad}: {yol.relative_to(kayit.KOK)}")
     return 0 if rapor.genel_sonuc == GECTI else 1
 
 

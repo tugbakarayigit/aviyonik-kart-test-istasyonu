@@ -20,6 +20,8 @@ class TelemetriAnalizi:
     beklenen: int = 0
     sira_tutarsizlik: int = 0          # kayıpla açıklanamayan sıra no sıçramaları
     aralik_std_ms: float = math.nan    # paketler arası sürenin sapması (jitter)
+    baslangic: float = 0.0             # kaydın başladığı an (monotonic)
+    bozuk_varis: list = field(default_factory=list)   # boyu/CRC'si bozuk paketlerin varış zamanları
 
     # ---- Haberleşme ölçütleri ----
     @property
@@ -71,16 +73,19 @@ class TelemetriAnalizi:
         return en
 
 
-def analiz_et(paketler: list[tuple[float, bytes]], sure_s: float) -> TelemetriAnalizi:
+def analiz_et(paketler: list[tuple[float, bytes]], sure_s: float, baslangic: float | None = None) -> TelemetriAnalizi:
     a = TelemetriAnalizi(sure_s=sure_s, toplam=len(paketler))
+    a.baslangic = baslangic if baslangic is not None else (paketler[0][0] if paketler else 0.0)
     for varis, veri in paketler:
         if len(veri) != p.PAKET_BOYU:
             a.boy_hatali += 1
+            a.bozuk_varis.append(varis)
             continue
         try:
             a.gecerli.append((varis, p.coz(veri)))
         except p.PaketHatasi:
             a.crc_hatali += 1
+            a.bozuk_varis.append(varis)
 
     if len(a.gecerli) >= 2:
         ilk, son = a.gecerli[0][1], a.gecerli[-1][1]
@@ -101,3 +106,20 @@ def analiz_et(paketler: list[tuple[float, bytes]], sure_s: float) -> TelemetriAn
         araliklar = [(v2 - v1) * 1000 for (v1, _), (v2, _) in zip(a.gecerli, a.gecerli[1:])]
         a.aralik_std_ms = statistics.pstdev(araliklar)
     return a
+
+
+def telemetri_ozeti(a: TelemetriAnalizi) -> dict:
+    """Rapor grafikleri için telemetri kaydının JSON'a yazılacak hâli.
+
+    paket: [varış_s, sira_no, zaman_ms, v5, v3v3]  (varış, kaydın başından itibaren saniye)
+    bozuk: [varış_s, ...]                          (boyu ya da CRC'si bozuk paketler)
+    """
+    def yuvarla(x, n):
+        return None if math.isnan(x) else round(x, n)
+    return {
+        "sure_s": round(a.sure_s, 3),
+        "periyot_ms": PERIYOT_MS,
+        "paket": [[round(v - a.baslangic, 4), t.sira_no, t.zaman_ms, yuvarla(t.v5, 4), yuvarla(t.v3v3, 4)]
+                  for v, t in a.gecerli],
+        "bozuk": [round(v - a.baslangic, 4) for v in a.bozuk_varis],
+    }

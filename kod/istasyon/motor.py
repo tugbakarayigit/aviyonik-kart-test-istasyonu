@@ -16,7 +16,7 @@ from .donanim import Istasyon, OlcumHatasi
 from .testler import ATP_REVIZYON, TESTLER, Olcum, TestTanimi, gecerli_mi, sayi
 
 GECTI, KALDI, ATLANDI, UYGULANMADI = "GEÇTİ", "KALDI", "ATLANDI", "UYGULANMADI"
-YAZILIM_SURUMU = "0.6.0"
+YAZILIM_SURUMU = "0.7.0"
 
 
 @dataclass
@@ -48,6 +48,10 @@ class Rapor:
     sonuclar: list = field(default_factory=list)
     genel_sonuc: str = ""
     durdurma_nedeni: str = ""
+    model: str = "IMU-01"
+    firmware: str | None = None
+    sure_s: float = 0.0
+    telemetri: dict | None = None
 
     def sayim(self):
         return {s: sum(1 for r in self.sonuclar if r.sonuc == s)
@@ -62,6 +66,7 @@ class Baglam:
         self.yakalama_suresi = yakalama_suresi
         self.bilgi = bilgi
         self.seri_no = "BILINMIYOR"
+        self.firmware = None
         self.guc_acilis = None
         self.son_whoami_hata = None
         self._analiz = None
@@ -73,7 +78,7 @@ class Baglam:
             self.ist.dut.telemetri_temizle()
             t0 = time.monotonic()
             paketler = self.ist.dut.telemetri_topla(self.yakalama_suresi)
-            self._analiz = analiz_modulu.analiz_et(paketler, time.monotonic() - t0)
+            self._analiz = analiz_modulu.analiz_et(paketler, time.monotonic() - t0, baslangic=t0)
         return self._analiz
 
 
@@ -101,6 +106,7 @@ class TestMotoru:
         rapor = Rapor(seri_no=b.seri_no, ortam=self.ist.ortam, operator=self.operator,
                       baslangic=datetime.now().astimezone().isoformat(timespec="seconds"))
         durduran = None
+        t_bas = time.monotonic()
 
         for sira, t in enumerate(self.testler, 1):
             s = TestSonucu(t.id, t.ad, t.grup, t.tp, t.kriter(), t.birim, t.kritik, sonuc=GECTI)
@@ -138,6 +144,10 @@ class TestMotoru:
             ilerleme(sira, len(self.testler), s)
 
         rapor.seri_no = b.seri_no
+        rapor.firmware = b.firmware
+        rapor.sure_s = time.monotonic() - t_bas
+        if b._analiz is not None:
+            rapor.telemetri = analiz_modulu.telemetri_ozeti(b._analiz)
         rapor.bitis = datetime.now().astimezone().isoformat(timespec="seconds")
         rapor.genel_sonuc = KALDI if any(r.sonuc in (KALDI, ATLANDI) for r in rapor.sonuclar) else GECTI
         return rapor
@@ -152,14 +162,17 @@ def rapor_sozluk(r: Rapor) -> dict:
             return [temiz(x) for x in v]
         return v
     return {
-        "seri_no": r.seri_no, "ortam": r.ortam, "operator": r.operator,
+        "model": r.model, "seri_no": r.seri_no, "firmware": r.firmware,
+        "ortam": r.ortam, "operator": r.operator,
         "atp_rev": r.atp_rev, "yazilim": r.yazilim,
-        "baslangic": r.baslangic, "bitis": r.bitis,
+        "baslangic": r.baslangic, "bitis": r.bitis, "sure_s": round(r.sure_s, 1),
         "genel_sonuc": r.genel_sonuc, "durdurma_nedeni": r.durdurma_nedeni,
         "sayim": r.sayim(),
         "sonuclar": [{
             "id": s.id, "ad": s.ad, "grup": s.grup, "tp": s.tp, "kriter": s.kriter,
             "birim": s.birim, "kritik": s.kritik, "olculen": temiz(s.olculen),
+            "olculen_metin": s.olculen_metin,
             "sonuc": s.sonuc, "neden": s.neden, "detay": s.detay, "sure_s": round(s.sure_s, 3),
         } for s in r.sonuclar],
+        "telemetri": r.telemetri,
     }

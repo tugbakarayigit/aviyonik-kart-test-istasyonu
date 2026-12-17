@@ -113,6 +113,7 @@ def kimlik(b):
     if y is None:
         return Olcum("yanıt yok", gecti=False)
     b.seri_no = y.get("seri_no", "")
+    b.firmware = y.get("firmware")
     return Olcum(b.seri_no, gecti=bool(re.fullmatch(r"IMU-\d{4}-\d{4}", b.seri_no)),
                  detay=f"firmware {y.get('firmware')}")
 
