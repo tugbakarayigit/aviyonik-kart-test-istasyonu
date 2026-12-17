@@ -21,6 +21,7 @@ YAZILIM_SURUMU = "0.8.0"
 
 @dataclass
 class TestSonucu:
+    __test__ = False                 # pytest bunu test sınıfı sanmasın
     id: str
     ad: str
     grup: str
@@ -93,6 +94,7 @@ def degerlendir(t: TestTanimi, o: Olcum) -> bool:
 
 
 class TestMotoru:
+    __test__ = False                 # pytest bunu test sınıfı sanmasın
     def __init__(self, ist: Istasyon, operator="—", yakalama_suresi=30.0, testler=TESTLER,
                  beklenen_seri=None):
         self.ist = ist

@@ -25,6 +25,7 @@ class Olcum:
 
 @dataclass
 class TestTanimi:
+    __test__ = False                 # pytest bunu test sınıfı sanmasın
     id: str
     ad: str
     grup: str

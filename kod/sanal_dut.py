@@ -299,7 +299,10 @@ def main():
     ap.add_argument("--komut-port", type=int, default=5005)
     ap.add_argument("--sessiz", action="store_true", help="konsola durum yazma")
     ap.add_argument("--liste", action="store_true", help="arıza listesini göster ve çık")
+    ap.add_argument("--tohum", type=int, default=None, help="rastgele sayı tohumu (tekrarlanabilir deneme için)")
     args = ap.parse_args()
+    if args.tohum is not None:
+        random.seed(args.tohum)
 
     if args.liste:
         for n, (ad, aciklama) in ARIZALAR.items():
