@@ -1,0 +1,83 @@
+
+(rules PCB IMU-01.dsn
+  (snap_angle 
+    fortyfive_degree
+  )
+  (autoroute_settings
+    (fanout off)
+    (autoroute on)
+    (postroute off)
+    (vias on)
+    (via_costs 50)
+    (plane_via_costs 5)
+    (start_ripup_costs 100)
+    (start_pass_no 1)
+    (layer_rule F.Cu
+      (active on)
+      (preferred_direction horizontal)
+      (preferred_direction_trace_costs 1.0)
+      (against_preferred_direction_trace_costs 3.7)
+    )
+    (layer_rule B.Cu
+      (active on)
+      (preferred_direction vertical)
+      (preferred_direction_trace_costs 1.0)
+      (against_preferred_direction_trace_costs 3.3)
+    )
+  )
+  (rule
+    (width 200.0)
+    (clearance 200.0)
+    (clearance 100.0 (type smd_to_turn_gap))
+    (clearance 50.0 (type smd))
+    (clearance 200.0 (type "kicad_default"))
+  )
+  (padstack "Via[0-1]_600:300_um"
+    (shape
+      (circle F.Cu 600.0 0.0 0.0)
+    )
+    (shape
+      (circle B.Cu 600.0 0.0 0.0)
+    )
+    (attach off)
+  )
+  (via 
+    "Via[0-1]_600:300_um" "Via[0-1]_600:300_um" default
+  )
+  (via 
+    "Via[0-1]_600:300_um-kicad_default" "Via[0-1]_600:300_um" "kicad_default"
+  )
+  (via_rule
+    default "Via[0-1]_600:300_um"
+  )
+  (via_rule
+    "kicad_default" "Via[0-1]_600:300_um-kicad_default"
+  )
+  (class default
+    (clearance_class default)
+    (via_rule default)
+    (rule
+      (width 200.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class "kicad_default"
+    GND +3V3 +5V /REGOUT /CPOUT /EN "/LED_A" "/UART_TX"
+    "/UART_RX" /SDA "/LED_CTRL" /SCL "unconnected-(U1-IO4-Pad26)" "unconnected-(U1-IO35-Pad7)" "unconnected-(U1-SWP{slash}SD3-Pad18)" "unconnected-(U1-SCS{slash}CMD-Pad19)"
+    "unconnected-(U1-IO23-Pad37)" "unconnected-(U1-IO15-Pad23)" "unconnected-(U1-SENSOR_VP-Pad4)" "unconnected-(U1-IO13-Pad16)" "unconnected-(U1-IO18-Pad30)" "unconnected-(U1-IO14-Pad13)" "unconnected-(U1-SDI{slash}SD1-Pad22)" "unconnected-(U1-IO12-Pad14)"
+    "unconnected-(U1-SENSOR_VN-Pad5)" "unconnected-(U1-IO17-Pad28)" "unconnected-(U1-IO5-Pad29)" "unconnected-(U1-IO19-Pad31)" "unconnected-(U1-IO16-Pad27)" "unconnected-(U1-IO34-Pad6)" "unconnected-(U1-NC-Pad32)" "unconnected-(U1-SDO{slash}SD0-Pad21)"
+    "unconnected-(U1-IO26-Pad11)" "unconnected-(U1-IO25-Pad10)" "unconnected-(U1-SCK{slash}CLK-Pad20)" "unconnected-(U1-IO0-Pad25)" "unconnected-(U1-IO27-Pad12)" "unconnected-(U1-IO33-Pad9)" "unconnected-(U1-IO32-Pad8)" "unconnected-(U1-SHD{slash}SD2-Pad17)"
+    "unconnected-(U2-NC-Pad5)" "unconnected-(U2-NC-Pad2)" "unconnected-(U2-NC-Pad4)" "unconnected-(U2-RESV-Pad19)" "unconnected-(U2-NC-Pad3)" "unconnected-(U2-RESV-Pad22)" "unconnected-(U2-NC-Pad15)" "unconnected-(U2-INT-Pad12)"
+    "unconnected-(U2-NC-Pad14)" "unconnected-(U2-AUX_CL-Pad7)" "unconnected-(U2-NC-Pad16)" "unconnected-(U2-AUX_DA-Pad6)" "unconnected-(U2-RESV-Pad21)" "unconnected-(U2-NC-Pad17)"
+    (clearance_class "kicad_default")
+    (via_rule "kicad_default")
+    (rule
+      (width 200.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+)
