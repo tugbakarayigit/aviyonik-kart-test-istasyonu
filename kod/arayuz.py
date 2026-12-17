@@ -84,6 +84,10 @@ class Arayuz:
         kok.title("IMU-01 Test İstasyonu")
         kok.geometry("1400x860")
         kok.minsize(1150, 720)
+        try:
+            kok.attributes("-zoomed", True)          # Linux'ta tam ekran (ekranı kaplayan) açılır
+        except tk.TclError:
+            pass
         kok.protocol("WM_DELETE_WINDOW", self.kapat)
         self._stiller()
         self.ikon = {d: daire(r, dolu=(d != BEKLIYOR)) for d, (r, _) in DURUM_RENK.items()}
@@ -126,6 +130,16 @@ class Arayuz:
         self.operator_giris = ttk.Entry(ust, textvariable=self.operator, width=20, font=("DejaVu Sans", 11))
         self.operator_giris.pack(side="left", padx=(6, 18))
         self.operator_giris.bind("<Return>", lambda e: self.baslat())
+
+        ttk.Label(ust, text="Kayıt", style="Ust.TLabel").pack(side="left")
+        self.sure_secenek = {"6 s (hızlı)": 6.0, "15 s": 15.0, "30 s (ATP)": 30.0}
+        varsayilan = next((k for k, v in self.sure_secenek.items() if v == self.sure), None)
+        if varsayilan is None:
+            varsayilan = f"{self.sure:g} s"
+            self.sure_secenek[varsayilan] = self.sure
+        self.sure_kutu = ttk.Combobox(ust, values=list(self.sure_secenek), state="readonly", width=11)
+        self.sure_kutu.set(varsayilan)
+        self.sure_kutu.pack(side="left", padx=(6, 18))
 
         self.baslat_dugme = ttk.Button(ust, text="▶  Testi Başlat", style="Baslat.TButton", command=self.baslat)
         self.baslat_dugme.pack(side="left")
@@ -283,19 +297,20 @@ class Arayuz:
             self.operator_giris.focus_set()
             return
         self.seri.set(seri)
+        self.sure = self.sure_secenek[self.sure_kutu.get()]
         self.calisiyor = True
         self.pdf_yolu = None
         self.tamamlanan = 0
         self.kayit_basladi = None
         self._listeyi_sifirla()
         self.ilerleme["value"] = 0
-        for w in (self.baslat_dugme, self.seri_giris, self.operator_giris, self.rapor_dugme):
+        for w in (self.baslat_dugme, self.seri_giris, self.operator_giris, self.rapor_dugme, self.sure_kutu):
             w.configure(state="disabled")
         if self.ist.sanal:
             self.ariza.configure(state="disabled")
             self.ariza_dugme.configure(state="disabled")
         self._sonuc_goster("TEST SÜRÜYOR", "#257de0", f"{seri}  ·  {operator}")
-        self.log(f"Test başladı: {seri}, operatör {operator}", "bilgi")
+        self.log(f"Test başladı: {seri}, operatör {operator}, telemetri kaydı {self.sure:g} s", "bilgi")
 
         def is_parcacigi():
             try:
@@ -382,6 +397,7 @@ class Arayuz:
         self.kayit_basladi = None
         for w in (self.baslat_dugme, self.seri_giris, self.operator_giris):
             w.configure(state="normal")
+        self.sure_kutu.configure(state="readonly")
         if self.pdf_yolu:
             self.rapor_dugme.configure(state="normal")
         if self.ist.sanal:
