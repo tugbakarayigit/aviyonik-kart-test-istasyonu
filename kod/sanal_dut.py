@@ -14,7 +14,7 @@ Kullanım:
 
 Komutlar (istasyon -> DUT, UDP 5005):
   Kart yazılımına giden komutlar (kart çalışmıyorsa yanıt gelmez):
-    KIMLIK, WHOAMI, SELFTEST, LED_ON, LED_OFF, RESET
+    PING, KIMLIK, WHOAMI, SELFTEST, LED_ON, LED_OFF, RESET
   Ölçü aleti komutları (gerçekte multimetre / güç kaynağı yapar; simülatör taklit eder):
     OLC_GERILIM TP1..TP8, OLC_DIRENC TP1|TP2, OLC_AKIM
   Yalnızca simülatörde:
@@ -240,6 +240,8 @@ class SanalDUT:
         if not m.kart_calisiyor() or time.monotonic() < self.acilis_bitis:
             return None
 
+        if k == "PING":
+            return yanit | {"durum": "OK"}
         if k == "KIMLIK":
             return yanit | {"durum": "OK", "model": "IMU-01", "seri_no": m.seri_no, "firmware": FIRMWARE}
         if k == "WHOAMI":
@@ -268,7 +270,7 @@ class SanalDUT:
         veri, adres = self.komut.recvfrom(1024)
         metin = veri.decode("ascii", errors="replace")
         yanit = self.komut_isle(metin)
-        if not self.sessiz:
+        if not self.sessiz and not metin.strip().upper().startswith("PING"):
             print(f"[DUT] Komut: {metin.strip()!r} -> {'yanıt yok' if yanit is None else yanit['durum']}")
         if yanit is not None:
             self.komut.sendto(json.dumps(yanit, ensure_ascii=False).encode("utf-8"), adres)
