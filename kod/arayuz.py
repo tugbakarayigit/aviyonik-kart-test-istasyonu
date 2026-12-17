@@ -464,7 +464,10 @@ def main():
     ap.add_argument("--sure", type=float, default=30.0, help="telemetri kayıt süresi (s)")
     args = ap.parse_args()
 
-    kok = tk.Tk()
+    kok = tk.Tk(className="imu01-istasyon")      # masaüstü simgesiyle eşleşen pencere sınıfı
+    ikon = Path(__file__).resolve().parents[1] / "gorseller" / "ikon.png"
+    if ikon.exists():
+        kok.iconphoto(True, tk.PhotoImage(file=str(ikon)))
     try:
         Arayuz(kok, args.ortam, args.ip, args.sure)
     except OlcumHatasi as e:
