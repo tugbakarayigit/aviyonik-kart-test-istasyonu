@@ -116,7 +116,11 @@ def baglanti(b):
         if gecen > 5.0:
             break
         return Olcum(gecen)
-    return Olcum(None, detay="güç verildikten sonra 5 s içinde geçerli paket gelmedi")
+    detay = "güç verildikten sonra 5 s içinde geçerli paket gelmedi"
+    cozucu = getattr(b.ist.dut, "_cozucu", None)
+    if cozucu is not None:                       # HIL: hatta bayt geldi mi? (ROM mesajı = kart boot modunda)
+        detay += f"; seri hatta {cozucu.atlanan} tanınmayan bayt"
+    return Olcum(None, detay=detay)
 
 
 def kimlik(b):
@@ -297,7 +301,9 @@ def n_whoami(o):
         return ("Sensör I2C üzerinden yanıt vermiyor (NACK): SDA/SCL hattında kopukluk, "
                 "R1/R4 pull-up eksik ya da U2 (QFN) lehimi hatalı.")
     if o.deger == "ZAMAN_ASIMI":
-        return "Sensör 3 denemede de zamanında yanıt vermedi: U2 beslemesi, C4/C5 ya da sensör arızası."
+        return ("Sensör 3 denemede de zamanında yanıt vermedi: SDA/SCL hattında kopukluk ya da gevşek temas "
+                "(ESP32 kopuk hattı çoğu zaman NACK yerine zaman aşımı olarak bildirir), U2 beslemesi, "
+                "C4/C5 ya da sensör arızası.")
     if o.deger == "YANIT_YOK":
         return "Kart WHOAMI komutuna yanıt vermedi: firmware takılmış olabilir."
     return (f"Sensör kimliği {o.deger} (beklenen 0x68 ya da 0x70): yanlış sensör takılmış ya da AD0 bacağı "

@@ -24,20 +24,45 @@ from istasyon.motor import GECTI, KALDI, UYGULANMADI, TestMotoru
 
 
 class SahteESP32:
-    def __init__(self, i2c_kopuk=False):
-        self.ana, self.yan = pty.openpty()
-        tty.setraw(self.yan)
-        self.port = os.ttyname(self.yan)
+    """port: sabit bir sembolik bağlantı. USB çıkarılıp takılınca yeni bir pty açılır ve bağlantı ona çevrilir
+    (gerçekte Linux'un kartı /dev/ttyUSB0 yerine yeni bir adla tanıması gibi)."""
+
+    def __init__(self, i2c_kopuk=False, tmp_path=None):
+        import tempfile
+        self.port = os.path.join(tmp_path or tempfile.mkdtemp(), "ttyUSB_sahte")
         self.i2c_kopuk = i2c_kopuk
         self.led = False
-        self.sira = 0
         self.seri = "IMU-2026-0101"
+        self.cikarma_sayisi = 0
+        self._tak()
+
+    def _tak(self):
+        self.ana, self.yan = pty.openpty()
+        tty.setraw(self.yan)
+        if os.path.lexists(self.port):
+            os.remove(self.port)
+        os.symlink(os.ttyname(self.yan), self.port)
+        self.sira = 0
         self._calisiyor = True
         self._tampon = b""
         threading.Thread(target=self._dongu, daemon=True).start()
 
+    def cikar(self):
+        self.cikarma_sayisi += 1
+        self._calisiyor = False
+        time.sleep(0.15)
+        os.remove(self.port)
+        os.close(self.ana)
+        os.close(self.yan)
+
+    def tak(self):
+        self._tak()
+
     def _yaz(self, b):
-        os.write(self.ana, b)
+        try:
+            os.write(self.ana, b)
+        except OSError:
+            pass
 
     def _yanit(self, nesne):
         self._yaz((json.dumps(nesne) + "\n").encode())
@@ -87,10 +112,19 @@ class SahteESP32:
     def _dongu(self):
         import select
         sonraki = time.monotonic()
+        ana = self.ana
         while self._calisiyor:
-            hazir, _, _ = select.select([self.ana], [], [], max(0, sonraki - time.monotonic()))
+            try:
+                hazir, _, _ = select.select([ana], [], [], max(0, sonraki - time.monotonic()))
+            except (OSError, ValueError):
+                return
+            if not self._calisiyor:
+                return
             if hazir:
-                self._tampon += os.read(self.ana, 256)
+                try:
+                    self._tampon += os.read(ana, 256)
+                except OSError:
+                    continue
                 while b"\n" in self._tampon:
                     satir, self._tampon = self._tampon.split(b"\n", 1)
                     self._komut(satir.decode())
@@ -108,6 +142,12 @@ def operator(esp):
 
     def sor(mesaj):
         istekler.append(mesaj)
+        if "ÇIKARIN" in mesaj:
+            esp.cikar()
+            return ""
+        if "takın" in mesaj:
+            esp.tak()
+            return ""
         if "TP2 gerilimini" in mesaj and not any("TP2 gerilimini" in m for m in istekler[:-1]):
             time.sleep(5.5)                   # operatör multimetreyle ölçerken zaman geçer
         if "direnc" in mesaj.lower() or "Ω" in mesaj:
@@ -143,7 +183,7 @@ def test_hil_saglam_kart_gecer():
     assert sonuc["SNS-02"].sonuc == GECTI                   # %30 sapma: 6500 sınırı %50
     assert sonuc["COM-01"].olculen < 2.0                    # RESET sonrası ilk paket
     assert sonuc["COM-08"].olculen < 20                     # okuyucu yanıtı beklemeden iletmeli
-    assert any("ÇIKARIN" in m for m in istekler) and any("takın" in m for m in istekler)
+    assert esp.cikarma_sayisi == 1 and any("takın" in m for m in istekler)   # gerçek çıkar/tak, yeni pty
 
 
 @pytest.mark.yavas

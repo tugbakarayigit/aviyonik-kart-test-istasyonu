@@ -42,7 +42,7 @@ def main():
 
     try:
         if args.komut:
-            y = dut.komut(args.komut, zaman_asimi=3.0)
+            y = dut.komut(args.komut, zaman_asimi=10.0)   # I2C_TANI sensör yokken birkaç saniye sürer
             print(y if y is not None else "Yanıt yok (kart takılı ve firmware yüklü mü?)")
             return 0 if y and y.get("durum") == "OK" else 1
 

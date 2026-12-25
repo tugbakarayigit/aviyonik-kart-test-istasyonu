@@ -290,6 +290,7 @@ class SeriDUTBaglantisi(DUTBaglantisi):
         self._gozlemciler = []
         self._kilit = threading.Lock()
         self._calisiyor = True
+        self._duraklat = False                              # True: operatör USB'yi çıkardı, yeniden açma
         self.son_olay = None                                # ör. {"olay": "ACILIS", ...}
         self.bagli = threading.Event()
         self._s = None
@@ -301,22 +302,35 @@ class SeriDUTBaglantisi(DUTBaglantisi):
         # Kart açılıp ilk veriyi gönderene kadar bekle; yoksa ilk komut kaybolur.
         self._ilk_veri.wait(3.0)
 
+    def _port_bul(self):
+        """USB çıkarılıp takılınca Linux aynı kartı /dev/ttyUSB1 gibi yeni bir adla tanıyabilir."""
+        import glob
+        import os
+        if os.path.exists(self.port) or not self.port.startswith("/dev/ttyUSB"):
+            return self.port
+        adaylar = sorted(glob.glob("/dev/ttyUSB*"))
+        return adaylar[0] if adaylar else self.port
+
     def _ac(self):
         s = self._serial.Serial()
-        s.port, s.baudrate, s.timeout = self.port, self.baud, 0.05
+        s.port, s.baudrate, s.timeout = self._port_bul(), self.baud, 0.05
         s.dtr = False                                       # DTR/RTS kartı resetlemesin / boot moduna sokmasın
         s.rts = False
         try:
             s.open()
         except (self._serial.SerialException, OSError) as e:
-            raise OlcumHatasi(f"{self.port} açılamadı: {e}. Kart takılı mı? Seri monitör açık mı?") from e
+            raise OlcumHatasi(f"{s.port} açılamadı: {e}. Kart takılı mı? Seri monitör açık mı?") from e
         self._s = s
+        self.acik_port = s.port
         self._cozucu = type(self._cozucu)()
         self.bagli.set()
 
     def _oku(self):
         while self._calisiyor:
             if self._s is None:                             # kablo çıkmış: yeniden bağlanmayı dene
+                if self._duraklat:
+                    time.sleep(0.1)
+                    continue
                 try:
                     self._ac()
                 except OlcumHatasi:
@@ -397,6 +411,24 @@ class SeriDUTBaglantisi(DUTBaglantisi):
     def baglanti_bekle(self, zaman_asimi: float) -> bool:
         return self.bagli.wait(zaman_asimi)
 
+    def baglantiyi_kes(self):
+        """Operatör USB'yi çıkarmadan önce portu kapat: eski bağlantı açık kalırsa
+        Linux yeniden takılan kartı başka bir adla (/dev/ttyUSB1) tanır."""
+        self._duraklat = True
+        with self._kilit:
+            self.bagli.clear()
+            s, self._s = self._s, None
+            if s is not None:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+
+    def yeniden_baglan(self, zaman_asimi: float) -> bool:
+        """USB takıldıktan sonra portu (gerekirse yeni adıyla) yeniden açar."""
+        self._duraklat = False
+        return self.bagli.wait(zaman_asimi)
+
     def kapat(self):
         self._calisiyor = False
         self._okuyucu.join(timeout=1.0)
@@ -463,17 +495,25 @@ class HilGucKaynagi(GucKaynagi):
     def ac(self, gerilim=5.0, akim_siniri_ma=300.0):
         if not self.acik or not self.dut.bagli.is_set():
             self.sor("USB kablosunu karta takın, sonra Tamam'a basın.")
-            if not self.dut.baglanti_bekle(10.0):
+            if not self.dut.yeniden_baglan(10.0):
                 raise OlcumHatasi("USB takıldıktan sonra 10 s içinde seri port görünmedi")
             time.sleep(0.2)
         # Kartı yeniden başlatarak "güç verme" anını tekrarlanabilir yap (açılış süresi COM-01'de ölçülür)
-        for _ in range(3):
-            if self.dut.komut("RESET", zaman_asimi=1.0) is not None:
+        for deneme in range(2):
+            for _ in range(3):
+                if self.dut.komut("RESET", zaman_asimi=1.0) is not None:
+                    break
+            if self.dut.telemetri_bekle(3.0) is not None:
                 break
+            # Kart çalışmıyor: USB takılırken DTR/RTS hattı ESP32'yi indirme (boot) moduna sokmuş olabilir
+            if deneme == 0:
+                self.sor("Kart telemetri göndermiyor. ESP32 üzerindeki EN (RST) düğmesine bir kez basın, "
+                         "sonra Tamam'a basın.")
         self.acik = True
 
     def kapat(self):
         if self.acik:
+            self.dut.baglantiyi_kes()
             self.sor("Güç kesilecek: USB kablosunu karttan ÇIKARIN, sonra Tamam'a basın.")
         self.acik = False
 
