@@ -3,6 +3,7 @@
 Kullanım (önce başka bir terminalde: python3 kod/sanal_dut.py):
   python3 kod/arayuz.py
   python3 kod/arayuz.py --sure 10        # kısa telemetri kaydı (deneme için)
+  python3 kod/arayuz.py --ortam hil --port /dev/ttyUSB0   # gerçek kart (HIL), ölçümler elle girilir
 
 Ekran düzeni:
   üst   : seri no, operatör, "Testi Başlat", (sanal testte) arıza enjeksiyonu
@@ -23,7 +24,7 @@ import tkinter as tk
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -68,7 +69,7 @@ def daire(renk, boyut=14, dolu=True):
 
 
 class Arayuz:
-    def __init__(self, kok: tk.Tk, ortam="sanal", ip="127.0.0.1", sure=30.0):
+    def __init__(self, kok: tk.Tk, ortam="sanal", ip="127.0.0.1", sure=30.0, port="/dev/ttyUSB0"):
         self.kok = kok
         self.sure = sure
         self.olaylar = queue.Queue()          # test iş parçacığından arayüze giden olaylar
@@ -78,7 +79,7 @@ class Arayuz:
         self.tamamlanan = 0
         self.telemetri = collections.deque(maxlen=600)   # (varış, Telemetri) canlı grafik için
 
-        self.ist = istasyon_olustur(ortam, ip)
+        self.ist = istasyon_olustur(ortam, ip, port=port, sor=self._sor)
         self.ist.dut.gozlemci_ekle(self._telemetri_geldi)
 
         kok.title("IMU-01 Test İstasyonu")
@@ -404,6 +405,26 @@ class Arayuz:
             self.ariza.configure(state="readonly")
             self.ariza_dugme.configure(state="normal")
 
+    def _sor(self, mesaj):
+        """HIL: ölçüm/işlem isteğini operatöre gösterir. Test iş parçacığından çağrılır, ana döngüde açılır."""
+        if threading.current_thread() is threading.main_thread():
+            return self._pencere_ac(mesaj)
+        sonuc, hazir = {}, threading.Event()
+
+        def ac():
+            sonuc["deger"] = self._pencere_ac(mesaj)
+            hazir.set()
+        self.kok.after(0, ac)
+        hazir.wait()
+        return sonuc["deger"]
+
+    def _pencere_ac(self, mesaj):
+        self.log(f"Operatör: {mesaj}", "bilgi")
+        if "girin" in mesaj:
+            return simpledialog.askstring("Elle ölçüm", mesaj, parent=self.kok)
+        messagebox.showinfo("Operatör işlemi", mesaj, parent=self.kok)
+        return ""
+
     def ariza_uygula(self):
         n = self.ariza.current()
         y = self.ist.dut.komut(f"SIM_ARIZA {n}")
@@ -475,8 +496,9 @@ class Arayuz:
 
 def main():
     ap = argparse.ArgumentParser(description="IMU-01 test istasyonu arayüzü")
-    ap.add_argument("--ortam", choices=["sanal", "fiziksel"], default="sanal")
+    ap.add_argument("--ortam", choices=["sanal", "hil", "fiziksel"], default="sanal")
     ap.add_argument("--ip", default="127.0.0.1")
+    ap.add_argument("--port", default="/dev/ttyUSB0", help="HIL: kartın seri portu")
     ap.add_argument("--sure", type=float, default=30.0, help="telemetri kayıt süresi (s)")
     args = ap.parse_args()
 
@@ -485,7 +507,7 @@ def main():
     if ikon.exists():
         kok.iconphoto(True, tk.PhotoImage(file=str(ikon)))
     try:
-        Arayuz(kok, args.ortam, args.ip, args.sure)
+        Arayuz(kok, args.ortam, args.ip, args.sure, args.port)
     except OlcumHatasi as e:
         kok.withdraw()
         messagebox.showerror("İstasyon açılamadı", str(e))

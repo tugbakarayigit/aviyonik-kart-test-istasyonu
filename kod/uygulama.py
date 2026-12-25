@@ -2,6 +2,7 @@
 Arayüz kapanınca sanal kart da kapatılır. (Masaüstü simgesi bu dosyayı çalıştırır.)
 
 Elle çalıştırmak için:  python3 kod/uygulama.py
+Gerçek kartla (HIL):    python3 kod/uygulama.py --ortam hil --port /dev/ttyUSB0   (sanal kart açılmaz)
 """
 
 import socket
@@ -66,7 +67,8 @@ def main():
     LOG.parent.mkdir(exist_ok=True)
     if not eski_istasyonlari_kapat():
         return 1
-    if not sanal_kart_calisiyor():
+    hil = "hil" in sys.argv
+    if not hil and not sanal_kart_calisiyor():
         log = LOG.open("a", encoding="utf-8")
         kart = subprocess.Popen([sys.executable, str(KOD / "sanal_dut.py")], cwd=KOK,
                                 stdout=log, stderr=subprocess.STDOUT)

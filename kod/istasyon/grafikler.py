@@ -67,6 +67,11 @@ def gerilim_dagilimi(kayit) -> bytes:
     fig, eksenler = plt.subplots(1, 2, figsize=(7.2, 2.3))
     for ax, veri, ad, alt, ust in ((eksenler[0], v5, "+5V (TP1)", 4.75, 5.25),
                                    (eksenler[1], v3, "+3V3 (TP2)", 3.20, 3.40)):
+        if not veri:                       # HIL prototipi: bu gerilim telemetride yok (multimetreyle ölçülür)
+            ax.text(0.5, 0.5, f"{ad}\ntelemetride ölçülmüyor", ha="center", va="center",
+                    transform=ax.transAxes, fontsize=8.5, color=YAZI)
+            ax.set_xticks([]); ax.set_yticks([])
+            continue
         ort = sum(veri) / len(veri)
         ax.axvspan(alt, ust, color=IYI, alpha=0.07, linewidth=0)          # kabul bölgesi
         ax.hist(veri, bins=20, color=MAVI, edgecolor=MAVI, linewidth=0.4)

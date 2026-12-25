@@ -1,0 +1,902 @@
+{
+  "model": "IMU-01",
+  "seri_no": "IMU-2026-0001",
+  "firmware": "1.0.0",
+  "ortam": "sanal",
+  "operator": "Tugba Karayigit",
+  "atp_rev": "B",
+  "yazilim": "0.8.0",
+  "baslangic": "2026-12-18T02:34:13+03:00",
+  "bitis": "2026-12-18T02:34:22+03:00",
+  "sure_s": 9.3,
+  "genel_sonuc": "GEÇTİ",
+  "durdurma_nedeni": "",
+  "sayim": {
+    "GEÇTİ": 27,
+    "KALDI": 0,
+    "ATLANDI": 0,
+    "UYGULANMADI": 2
+  },
+  "sonuclar": [
+    {
+      "id": "VIS-01",
+      "ad": "Görsel kontrol",
+      "grup": "Ön kontroller",
+      "tp": "—",
+      "kriter": "Kusur yok",
+      "birim": "",
+      "kritik": true,
+      "olculen": null,
+      "olculen_metin": "—",
+      "sonuc": "UYGULANMADI",
+      "neden": "Sadece fiziksel test ortamında uygulanır.",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SHT-01",
+      "ad": "+5V–GND kısa devre",
+      "grup": "Ön kontroller",
+      "tp": "TP1",
+      "kriter": "≥ 100 Ω",
+      "birim": "Ω",
+      "kritik": true,
+      "olculen": 8235.5,
+      "olculen_metin": "8235,50",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.001
+    },
+    {
+      "id": "SHT-02",
+      "ad": "+3V3–GND kısa devre",
+      "grup": "Ön kontroller",
+      "tp": "TP2",
+      "kriter": "≥ 100 Ω",
+      "birim": "Ω",
+      "kritik": true,
+      "olculen": 3232.58,
+      "olculen_metin": "3232,58",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "PWR-01",
+      "ad": "Boşta besleme akımı",
+      "grup": "Güç",
+      "tp": "J1",
+      "kriter": "20 – 120 mA",
+      "birim": "mA",
+      "kritik": true,
+      "olculen": 75.27,
+      "olculen_metin": "75",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.302
+    },
+    {
+      "id": "PWR-02",
+      "ad": "Giriş gerilimi",
+      "grup": "Güç",
+      "tp": "TP1",
+      "kriter": "4,75 – 5,25 V",
+      "birim": "V",
+      "kritik": true,
+      "olculen": 5.0007,
+      "olculen_metin": "5,00",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "PWR-03",
+      "ad": "Regülatör çıkışı",
+      "grup": "Güç",
+      "tp": "TP2",
+      "kriter": "3,20 – 3,40 V",
+      "birim": "V",
+      "kritik": true,
+      "olculen": 3.304,
+      "olculen_metin": "3,30",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "PWR-04",
+      "ad": "+3V3 dalgalanması",
+      "grup": "Güç",
+      "tp": "TP2",
+      "kriter": "≤ 50 mVpp",
+      "birim": "mVpp",
+      "kritik": false,
+      "olculen": null,
+      "olculen_metin": "—",
+      "sonuc": "UYGULANMADI",
+      "neden": "Sadece fiziksel test ortamında uygulanır.",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-01",
+      "ad": "Bağlantı kurulumu",
+      "grup": "Haberleşme",
+      "tp": "J1",
+      "kriter": "≤ 2,0 s",
+      "birim": "s",
+      "kritik": true,
+      "olculen": 1.5230083170026774,
+      "olculen_metin": "1,5",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 1.222
+    },
+    {
+      "id": "COM-02",
+      "ad": "Seri numarası",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "IMU-YYYY-NNNN",
+      "birim": "",
+      "kritik": false,
+      "olculen": "IMU-2026-0001",
+      "olculen_metin": "IMU-2026-0001",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "firmware 1.0.0",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-03",
+      "ad": "Paket hızı",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "9,50 – 10,50 Hz",
+      "birim": "Hz",
+      "kritik": false,
+      "olculen": 9.999787769507597,
+      "olculen_metin": "10,00",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 6.008
+    },
+    {
+      "id": "COM-04",
+      "ad": "Paket boyutu",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "hepsi 62 bayt",
+      "birim": "paket",
+      "kritik": false,
+      "olculen": 0,
+      "olculen_metin": "0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "60 paketin 60'i 62 bayt",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-05",
+      "ad": "CRC hata oranı",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "≤ 1,0 %",
+      "birim": "%",
+      "kritik": false,
+      "olculen": 0.0,
+      "olculen_metin": "0,0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-06",
+      "ad": "Paket kaybı",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "≤ 1,0 %",
+      "birim": "%",
+      "kritik": false,
+      "olculen": 0.0,
+      "olculen_metin": "0,0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-07",
+      "ad": "Sıra numarası bütünlüğü",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "0 tutarsızlık",
+      "birim": "",
+      "kritik": false,
+      "olculen": 0,
+      "olculen_metin": "0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "COM-08",
+      "ad": "Komut gecikmesi",
+      "grup": "Haberleşme",
+      "tp": "—",
+      "kriter": "≤ 50,0 ms",
+      "birim": "ms",
+      "kritik": false,
+      "olculen": 0.03362915031175362,
+      "olculen_metin": "0,0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "20 PING, en yüksek 0.2 ms, paket aralığı sapması 0.2 ms",
+      "sure_s": 0.001
+    },
+    {
+      "id": "UART-01",
+      "ad": "UART boşta seviyesi",
+      "grup": "Haberleşme",
+      "tp": "TP7, TP8",
+      "kriter": "3,00 – 3,40 V",
+      "birim": "V",
+      "kritik": false,
+      "olculen": [
+        3.2741,
+        3.2842
+      ],
+      "olculen_metin": "3,27 / 3,28",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-01",
+      "ad": "Sensör algılama (I2C)",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "= 0x68",
+      "birim": "",
+      "kritik": true,
+      "olculen": "0x68",
+      "olculen_metin": "0x68",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "1. denemede okundu",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-02",
+      "ad": "Sensör self-test",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "|sapma| ≤ 14 %",
+      "birim": "%",
+      "kritik": false,
+      "olculen": 5.62,
+      "olculen_metin": "5,6",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "en büyük sapma gz ekseninde (-5.6 %)",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-03",
+      "ad": "İvme doğruluğu (yatayda Z = 1 g)",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "0,950 – 1,050 g",
+      "birim": "g",
+      "kritik": false,
+      "olculen": 1.0059942265351614,
+      "olculen_metin": "1,006",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "ax=+0.009 g, ay=+0.004 g, 60 örnek",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-04",
+      "ad": "Jiroskop sıfır noktası (x/y/z)",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "± 20,00 °/s",
+      "birim": "°/s",
+      "kritik": false,
+      "olculen": [
+        -1.1859809160232544,
+        -0.29606930365165074,
+        1.2400218149026234
+      ],
+      "olculen_metin": "-1,19 / -0,30 / 1,24",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-05",
+      "ad": "İvme gürültüsü (x/y/z)",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "≤ 0,0100 g",
+      "birim": "g",
+      "kritik": false,
+      "olculen": [
+        0.003918758467554326,
+        0.004543327110588113,
+        0.004225892869432762
+      ],
+      "olculen_metin": "0,0039 / 0,0045 / 0,0042",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-06",
+      "ad": "Jiroskop gürültüsü (x/y/z)",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "≤ 0,20 °/s",
+      "birim": "°/s",
+      "kritik": false,
+      "olculen": [
+        0.043706151904060034,
+        0.05190669262170002,
+        0.04435487108436025
+      ],
+      "olculen_metin": "0,04 / 0,05 / 0,04",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-07",
+      "ad": "Donmuş veri",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "< 10 aynı örnek",
+      "birim": "örnek",
+      "kritik": false,
+      "olculen": 1,
+      "olculen_metin": "1",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-08",
+      "ad": "Sıcaklık sensörü",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "15,0 – 45,0 °C",
+      "birim": "°C",
+      "kritik": false,
+      "olculen": 30.985839335123696,
+      "olculen_metin": "31,0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "SNS-09",
+      "ad": "Sensör okuma sürekliliği",
+      "grup": "Sensör",
+      "tp": "—",
+      "kriter": "≤ 1,0 %",
+      "birim": "%",
+      "kritik": false,
+      "olculen": 0.0,
+      "olculen_metin": "0,0",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "I2C-01",
+      "ad": "I2C boşta seviyesi",
+      "grup": "Sensör",
+      "tp": "TP4, TP5",
+      "kriter": "3,00 – 3,40 V",
+      "birim": "V",
+      "kritik": false,
+      "olculen": [
+        3.2918,
+        3.302
+      ],
+      "olculen_metin": "3,29 / 3,30",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.0
+    },
+    {
+      "id": "FNC-01",
+      "ad": "LED açık",
+      "grup": "Fonksiyon",
+      "tp": "TP6",
+      "kriter": "1,90 – 2,30 V",
+      "birim": "V",
+      "kritik": false,
+      "olculen": 2.037,
+      "olculen_metin": "2,04",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.101
+    },
+    {
+      "id": "FNC-02",
+      "ad": "LED kapalı",
+      "grup": "Fonksiyon",
+      "tp": "TP6",
+      "kriter": "≤ 0,20 V",
+      "birim": "V",
+      "kritik": false,
+      "olculen": 0.001,
+      "olculen_metin": "0,00",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 0.101
+    },
+    {
+      "id": "FNC-03",
+      "ad": "Yeniden başlatma",
+      "grup": "Fonksiyon",
+      "tp": "—",
+      "kriter": "≤ 3,0 s",
+      "birim": "s",
+      "kritik": false,
+      "olculen": 1.5877404489983746,
+      "olculen_metin": "1,6",
+      "sonuc": "GEÇTİ",
+      "neden": "",
+      "detay": "",
+      "sure_s": 1.589
+    }
+  ],
+  "telemetri": {
+    "sure_s": 6.0,
+    "periyot_ms": 100,
+    "paket": [
+      [
+        0.0991,
+        1,
+        1624,
+        5.0007,
+        3.3004
+      ],
+      [
+        0.1992,
+        2,
+        1724,
+        5.0101,
+        3.3002
+      ],
+      [
+        0.2993,
+        3,
+        1824,
+        5.0061,
+        3.2973
+      ],
+      [
+        0.3993,
+        4,
+        1924,
+        5.004,
+        3.3033
+      ],
+      [
+        0.4993,
+        5,
+        2024,
+        5.0187,
+        3.3099
+      ],
+      [
+        0.5992,
+        6,
+        2124,
+        4.9991,
+        3.303
+      ],
+      [
+        0.6991,
+        7,
+        2224,
+        5.0052,
+        3.3019
+      ],
+      [
+        0.7992,
+        8,
+        2324,
+        4.984,
+        3.3025
+      ],
+      [
+        0.8992,
+        9,
+        2424,
+        4.9915,
+        3.3025
+      ],
+      [
+        0.9993,
+        10,
+        2524,
+        4.9956,
+        3.2962
+      ],
+      [
+        1.0991,
+        11,
+        2624,
+        5.0086,
+        3.2996
+      ],
+      [
+        1.1991,
+        12,
+        2724,
+        5.0045,
+        3.3062
+      ],
+      [
+        1.2991,
+        13,
+        2824,
+        5.0011,
+        3.3004
+      ],
+      [
+        1.3991,
+        14,
+        2924,
+        5.0025,
+        3.2998
+      ],
+      [
+        1.4991,
+        15,
+        3024,
+        5.0097,
+        3.3055
+      ],
+      [
+        1.5994,
+        16,
+        3124,
+        5.009,
+        3.2951
+      ],
+      [
+        1.6991,
+        17,
+        3224,
+        5.0105,
+        3.2916
+      ],
+      [
+        1.7991,
+        18,
+        3324,
+        5.0105,
+        3.2971
+      ],
+      [
+        1.8992,
+        19,
+        3424,
+        4.9943,
+        3.3005
+      ],
+      [
+        1.9992,
+        20,
+        3524,
+        4.9764,
+        3.3
+      ],
+      [
+        2.0994,
+        21,
+        3624,
+        5.0053,
+        3.2998
+      ],
+      [
+        2.1993,
+        22,
+        3724,
+        4.9999,
+        3.3101
+      ],
+      [
+        2.2992,
+        23,
+        3824,
+        5.0247,
+        3.2943
+      ],
+      [
+        2.3993,
+        24,
+        3924,
+        4.9899,
+        3.2871
+      ],
+      [
+        2.4993,
+        25,
+        4024,
+        5.001,
+        3.2932
+      ],
+      [
+        2.5993,
+        26,
+        4124,
+        4.9964,
+        3.3049
+      ],
+      [
+        2.6993,
+        27,
+        4224,
+        5.0017,
+        3.2966
+      ],
+      [
+        2.7993,
+        28,
+        4324,
+        5.0117,
+        3.2985
+      ],
+      [
+        2.8992,
+        29,
+        4424,
+        5.0032,
+        3.2971
+      ],
+      [
+        2.9992,
+        30,
+        4524,
+        5.0037,
+        3.3015
+      ],
+      [
+        3.0992,
+        31,
+        4624,
+        5.0123,
+        3.3023
+      ],
+      [
+        3.1992,
+        32,
+        4724,
+        5.0033,
+        3.299
+      ],
+      [
+        3.2992,
+        33,
+        4824,
+        5.0153,
+        3.3033
+      ],
+      [
+        3.3992,
+        34,
+        4924,
+        5.0,
+        3.2968
+      ],
+      [
+        3.4994,
+        35,
+        5024,
+        5.0013,
+        3.3084
+      ],
+      [
+        3.5992,
+        36,
+        5124,
+        4.9868,
+        3.3062
+      ],
+      [
+        3.6993,
+        37,
+        5224,
+        5.0016,
+        3.2982
+      ],
+      [
+        3.799,
+        38,
+        5323,
+        5.0014,
+        3.2968
+      ],
+      [
+        3.8991,
+        39,
+        5424,
+        5.0004,
+        3.3076
+      ],
+      [
+        3.999,
+        40,
+        5524,
+        4.9857,
+        3.2937
+      ],
+      [
+        4.0991,
+        41,
+        5624,
+        4.9949,
+        3.304
+      ],
+      [
+        4.1991,
+        42,
+        5724,
+        4.9858,
+        3.2996
+      ],
+      [
+        4.299,
+        43,
+        5824,
+        4.9942,
+        3.3065
+      ],
+      [
+        4.399,
+        44,
+        5924,
+        4.9972,
+        3.2913
+      ],
+      [
+        4.4993,
+        45,
+        6024,
+        4.9899,
+        3.3036
+      ],
+      [
+        4.5992,
+        46,
+        6124,
+        5.0034,
+        3.3036
+      ],
+      [
+        4.6992,
+        47,
+        6224,
+        5.0037,
+        3.3005
+      ],
+      [
+        4.7993,
+        48,
+        6324,
+        5.0081,
+        3.2888
+      ],
+      [
+        4.899,
+        49,
+        6424,
+        4.9871,
+        3.2979
+      ],
+      [
+        4.9993,
+        50,
+        6524,
+        5.0036,
+        3.2978
+      ],
+      [
+        5.0994,
+        51,
+        6624,
+        5.0048,
+        3.297
+      ],
+      [
+        5.199,
+        52,
+        6724,
+        5.0199,
+        3.3017
+      ],
+      [
+        5.2995,
+        53,
+        6824,
+        5.0138,
+        3.3037
+      ],
+      [
+        5.3991,
+        54,
+        6924,
+        5.008,
+        3.3012
+      ],
+      [
+        5.499,
+        55,
+        7024,
+        5.013,
+        3.3026
+      ],
+      [
+        5.5991,
+        56,
+        7123,
+        4.9978,
+        3.3016
+      ],
+      [
+        5.6993,
+        57,
+        7224,
+        5.0071,
+        3.3003
+      ],
+      [
+        5.7989,
+        58,
+        7324,
+        5.0075,
+        3.295
+      ],
+      [
+        5.8993,
+        59,
+        7424,
+        4.9937,
+        3.2988
+      ],
+      [
+        5.9993,
+        60,
+        7524,
+        5.0205,
+        3.2986
+      ]
+    ],
+    "bozuk": []
+  }
+}

@@ -187,8 +187,8 @@ def pdf_olustur(kayit: dict, cikti: Path) -> Path:
     tablo.setStyle(TableStyle(stil))
     s.append(tablo)
     s.append(Spacer(1, 2))
-    s.append(P("(K) kritik test: başarısız olursa test dizisi durdurulur. UYGULANMADI: yalnızca fiziksel "
-               "test ortamında yapılan test.", ParagraphStyle("n", parent=kucuk, textColor=GRI)))
+    s.append(P("(K) kritik test: başarısız olursa test dizisi durdurulur. UYGULANMADI: bu ortamda yapılamayan "
+               "ya da ölçü aleti olmadığı için ölçülmeyen test.", ParagraphStyle("n", parent=kucuk, textColor=GRI)))
 
     # ---- Olası arıza nedenleri ------------------------------------------------------
     kalanlar = [r for r in kayit["sonuclar"] if r["sonuc"] == "KALDI"]

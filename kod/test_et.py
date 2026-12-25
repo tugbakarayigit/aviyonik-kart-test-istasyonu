@@ -3,6 +3,9 @@
 Kullanım (önce başka bir terminalde sanal kartı çalıştırın: python3 kod/sanal_dut.py):
   python3 kod/test_et.py
   python3 kod/test_et.py --sure 10 --operator "T. Karayiğit"
+
+Gerçek kartla (HIL, ESP32 USB'ye takılı; ölçümler multimetreyle elle girilir):
+  python3 kod/test_et.py --ortam hil --port /dev/ttyUSB0 --seri IMU-2026-0101
 """
 
 import argparse
@@ -25,8 +28,9 @@ def renkli(sonuc):
 
 def main():
     ap = argparse.ArgumentParser(description="IMU-01 kabul testi (ATP)")
-    ap.add_argument("--ortam", choices=["sanal", "fiziksel"], default="sanal")
+    ap.add_argument("--ortam", choices=["sanal", "hil", "fiziksel"], default="sanal")
     ap.add_argument("--ip", default="127.0.0.1", help="kartın IP adresi")
+    ap.add_argument("--port", default="/dev/ttyUSB0", help="HIL: kartın seri portu")
     ap.add_argument("--sure", type=float, default=30.0, help="telemetri dinleme süresi (s)")
     ap.add_argument("--operator", default="—")
     ap.add_argument("--seri", default=None, help="kartın etiketindeki seri no (ör. IMU-2026-0001)")
@@ -34,7 +38,7 @@ def main():
     args = ap.parse_args()
 
     try:
-        ist = istasyon_olustur(args.ortam, args.ip)
+        ist = istasyon_olustur(args.ortam, args.ip, port=args.port)
     except OlcumHatasi as e:
         print(f"HATA: {e}")
         return 2

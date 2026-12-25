@@ -9,7 +9,11 @@ sadece bu dosyadaki sınıflar değiştirilir (ya da yenileri eklenir).
     Multimetre     SanalMultimetre             ScpiMultimetre (taslak, SCPI + röle kartı)
     GucKaynagi     SanalGucKaynagi             ScpiGucKaynagi (taslak)
     DUTBaglantisi  UdpDUTBaglantisi            UdpDUTBaglantisi (ESP32 Wi-Fi) ya da
-                                               SeriDUTBaglantisi (taslak, J1 üzerinden UART)
+                                               SeriDUTBaglantisi (USB seri, pyserial)
+
+HIL (donanım döngüde) ortamı: gerçek ESP32 + MPU kartı USB seri üzerinden bağlanır.
+Prototipte röle kartı ve SCPI cihazları olmadığı için ölçümler operatöre sorulur (ElleMultimetre);
+kartın kendi ADC'si ise ölçü aleti yerine KULLANILMAZ (kart kendini ölçerse arızasını gizleyebilir).
 """
 
 import json
@@ -103,6 +107,10 @@ class Istasyon:
 
 class OlcumHatasi(Exception):
     """Ölçü aleti veya kart beklenen yanıtı vermediğinde fırlatılır."""
+
+
+class OlcumYapilmadi(Exception):
+    """Operatör ölçümü yapmadı (ör. ölçü aleti yok). Test KALDI değil UYGULANMADI sayılır."""
 
 
 # ============================================================================
@@ -260,29 +268,232 @@ class ScpiGucKaynagi(GucKaynagi):
 
 
 class SeriDUTBaglantisi(DUTBaglantisi):
-    """Taslak: J1 üzerinden UART (USB-UART dönüştürücü, pyserial).
+    """Gerçek kart: USB seri (ESP32 DevKit üzerindeki USB-UART çipi, ör. /dev/ttyUSB0).
 
-    Telemetri aynı 62 baytlık paketlerle gelir; akışta 0xA55A başlığı aranarak paketler ayrılır.
-    Komutlar satır sonu ('\\n') ile biten ASCII metin, yanıtlar tek satır JSON olur.
+    Hatta ikili telemetri paketleri ve JSON yanıt satırları karışık gelir; SeriAkisCozucu ayırır.
+    Kablo çıkarılıp takılırsa (direnç ölçümü için güç kesilirken) bağlantı kendiliğinden yeniden kurulur.
     """
 
+    KUYRUK_SINIRI = 2000
+
     def __init__(self, port="/dev/ttyUSB0", baud=115200):
-        raise NotImplementedError("Fiziksel test aşamasında uygulanacak")
+        try:
+            import serial                                   # pyserial
+        except ImportError as e:
+            raise OlcumHatasi("pyserial kurulu değil: pip install pyserial") from e
+        from .seri_akis import SeriAkisCozucu
+        self._serial = serial
+        self.port, self.baud = port, baud
+        self._cozucu = SeriAkisCozucu()
+        self._kuyruk = queue.Queue(maxsize=self.KUYRUK_SINIRI)
+        self._yanitlar = queue.Queue()
+        self._gozlemciler = []
+        self._kilit = threading.Lock()
+        self._calisiyor = True
+        self.son_olay = None                                # ör. {"olay": "ACILIS", ...}
+        self.bagli = threading.Event()
+        self._s = None
+        self._ac()                                          # ilk açılış başarısızsa hemen haber ver
+        self._ilk_veri = threading.Event()
+        self._okuyucu = threading.Thread(target=self._oku, daemon=True)
+        self._okuyucu.start()
+        # Port açılırken ESP32 çoğu zaman yeniden başlar (USB-UART çipinin DTR/RTS hattı).
+        # Kart açılıp ilk veriyi gönderene kadar bekle; yoksa ilk komut kaybolur.
+        self._ilk_veri.wait(3.0)
+
+    def _ac(self):
+        s = self._serial.Serial()
+        s.port, s.baudrate, s.timeout = self.port, self.baud, 0.05
+        s.dtr = False                                       # DTR/RTS kartı resetlemesin / boot moduna sokmasın
+        s.rts = False
+        try:
+            s.open()
+        except (self._serial.SerialException, OSError) as e:
+            raise OlcumHatasi(f"{self.port} açılamadı: {e}. Kart takılı mı? Seri monitör açık mı?") from e
+        self._s = s
+        self._cozucu = type(self._cozucu)()
+        self.bagli.set()
+
+    def _oku(self):
+        while self._calisiyor:
+            if self._s is None:                             # kablo çıkmış: yeniden bağlanmayı dene
+                try:
+                    self._ac()
+                except OlcumHatasi:
+                    time.sleep(0.5)
+                continue
+            try:
+                # Bekleyen bayt kadar oku: read(512) zaman aşımını (50 ms) bekleyip her yanıta yapay gecikme ekliyordu
+                veri = self._s.read(max(1, self._s.in_waiting))
+            except (self._serial.SerialException, OSError, TypeError):
+                self.bagli.clear()
+                try:
+                    self._s.close()
+                except Exception:
+                    pass
+                self._s = None
+                continue
+            if not veri:
+                continue
+            varis = time.monotonic()
+            for tur, nesne in self._cozucu.besle(veri):
+                self._ilk_veri.set()
+                if tur == "paket":
+                    self._paket_ekle((varis, nesne))
+                elif "komut" in nesne:
+                    self._yanitlar.put(nesne)
+                else:
+                    self.son_olay = nesne
+
+    def _paket_ekle(self, paket):
+        try:
+            self._kuyruk.put_nowait(paket)
+        except queue.Full:
+            try:
+                self._kuyruk.get_nowait()
+            except queue.Empty:
+                pass
+            self._kuyruk.put_nowait(paket)
+        for g in list(self._gozlemciler):
+            try:
+                g(*paket)
+            except Exception:
+                pass
 
     def komut(self, metin, zaman_asimi=1.0):
-        raise NotImplementedError
+        ad = metin.strip().upper().split()[0] if metin.strip() else ""
+        with self._kilit:
+            while not self._yanitlar.empty():               # eski, geç kalmış yanıtları at
+                self._yanitlar.get_nowait()
+            if self._s is None:
+                return None
+            try:
+                self._s.write((metin.strip() + "\n").encode("ascii"))
+            except (self._serial.SerialException, OSError):
+                return None
+            son = time.monotonic() + zaman_asimi
+            while (kalan := son - time.monotonic()) > 0:
+                try:
+                    y = self._yanitlar.get(timeout=kalan)
+                except queue.Empty:
+                    return None
+                if y.get("komut") == ad:
+                    return y
+        return None
 
     def telemetri_temizle(self):
-        raise NotImplementedError
+        try:
+            while True:
+                self._kuyruk.get_nowait()
+        except queue.Empty:
+            pass
 
     def telemetri_bekle(self, zaman_asimi):
-        raise NotImplementedError
+        try:
+            return self._kuyruk.get(timeout=max(0.0, zaman_asimi))
+        except queue.Empty:
+            return None
+
+    def baglanti_bekle(self, zaman_asimi: float) -> bool:
+        return self.bagli.wait(zaman_asimi)
+
+    def kapat(self):
+        self._calisiyor = False
+        self._okuyucu.join(timeout=1.0)
+        if self._s is not None:
+            self._s.close()
+
+
+# ============================================================================
+# HIL ölçü aletleri: operatör multimetreyle ölçer, değeri istasyona girer
+# ============================================================================
+# Breadboard prototipinde test noktalarının yeri (ATP Rev C, Ek: prototip TP haritası)
+TP_YERLERI = {
+    "TP1": "+5V: ESP32 üstündeki VIN lehim noktası",
+    "TP2": "+3V3: sensör VCC sütunu (h1 deliği)",
+    "TP3": "GND: mavi (−) hat",
+    "TP4": "SDA: sensör SDA sütunu (h4 deliği)",
+    "TP5": "SCL: sensör SCL sütunu (h3 deliği)",
+    "TP6": "LED anodu: LED'in uzun bacağının sütunu (j16 deliği)",
+    "TP7": "UART TX: ESP32 TX0 sütunu (h48 deliği)",
+    "TP8": "UART RX: ESP32 RX0 sütunu (h49 deliği)",
+}
+
+
+def _sayi_oku(metin):
+    if metin is None or not str(metin).strip():
+        return None
+    return float(str(metin).strip().replace(",", "."))
+
+
+class ElleMultimetre(Multimetre):
+    """Ölçümü operatöre sorar. sor(mesaj) -> girilen metin (boş/None: ölçülmedi)."""
+
+    def __init__(self, sor):
+        self.sor = sor
+
+    def _iste(self, mesaj):
+        while True:
+            yanit = self.sor(mesaj)
+            try:
+                deger = _sayi_oku(yanit)
+            except ValueError:
+                mesaj = "Sayı girilmeli (ör. 3,29). " + mesaj.split(". ", 1)[-1]
+                continue
+            if deger is None:
+                raise OlcumYapilmadi("operatör ölçüm girmedi")
+            return deger
+
+    def gerilim_olc(self, tp):
+        return self._iste(f"Multimetre DC V: kırmızı uç {TP_YERLERI.get(tp, tp)}, siyah uç GND. "
+                          f"{tp} gerilimini volt olarak girin (ölçmeyecekseniz boş bırakın):")
+
+    def direnc_olc(self, tp):
+        return self._iste(f"USB kablosu ÇIKARILMIŞ olmalı. Multimetre Ω: {TP_YERLERI.get(tp, tp)} ile GND arası. "
+                          f"{tp} direncini ohm olarak girin (MΩ ise ör. 1500000; boş = ölçülmedi):")
+
+
+class HilGucKaynagi(GucKaynagi):
+    """Prototipte besleme USB'den gelir. 'Güç kapat' = operatör USB'yi çıkarır, 'aç' = takar ve kart yeniden başlar."""
+
+    def __init__(self, dut: SeriDUTBaglantisi, sor):
+        self.dut, self.sor = dut, sor
+        self.acik = True
+
+    def ac(self, gerilim=5.0, akim_siniri_ma=300.0):
+        if not self.acik or not self.dut.bagli.is_set():
+            self.sor("USB kablosunu karta takın, sonra Tamam'a basın.")
+            if not self.dut.baglanti_bekle(10.0):
+                raise OlcumHatasi("USB takıldıktan sonra 10 s içinde seri port görünmedi")
+            time.sleep(0.2)
+        # Kartı yeniden başlatarak "güç verme" anını tekrarlanabilir yap (açılış süresi COM-01'de ölçülür)
+        for _ in range(3):
+            if self.dut.komut("RESET", zaman_asimi=1.0) is not None:
+                break
+        self.acik = True
+
+    def kapat(self):
+        if self.acik:
+            self.sor("Güç kesilecek: USB kablosunu karttan ÇIKARIN, sonra Tamam'a basın.")
+        self.acik = False
+
+    def akim_olc(self):
+        yanit = self.sor("USB akım ölçerdeki değeri mA olarak girin (ölçer yoksa boş bırakın):")
+        deger = _sayi_oku(yanit)
+        if deger is None:
+            raise OlcumYapilmadi("akım ölçer yok")
+        return deger
 
 
 # ============================================================================
 # Fabrika: ortam adına göre doğru sınıfları bir araya getirir
 # ============================================================================
-def istasyon_olustur(ortam="sanal", ip="127.0.0.1", komut_port=5005, tele_port=5006) -> Istasyon:
+def _konsol_sor(mesaj):
+    return input(f"\n  >> {mesaj}\n     ")
+
+
+def istasyon_olustur(ortam="sanal", ip="127.0.0.1", komut_port=5005, tele_port=5006,
+                     port="/dev/ttyUSB0", sor=None) -> Istasyon:
     if ortam == "sanal":
         dut = UdpDUTBaglantisi(ip, komut_port, tele_port)
         return Istasyon(dut, SanalMultimetre(dut), SanalGucKaynagi(dut), "sanal")
@@ -290,4 +501,8 @@ def istasyon_olustur(ortam="sanal", ip="127.0.0.1", komut_port=5005, tele_port=5
         # Gerçek kart üretildiğinde yalnızca bu satırlar doldurulacak:
         dut = UdpDUTBaglantisi(ip, komut_port, tele_port)   # ya da SeriDUTBaglantisi(...)
         return Istasyon(dut, ScpiMultimetre(), ScpiGucKaynagi(), "fiziksel")
+    if ortam == "hil":
+        sor = sor or _konsol_sor
+        dut = SeriDUTBaglantisi(port)
+        return Istasyon(dut, ElleMultimetre(sor), HilGucKaynagi(dut, sor), "hil")
     raise ValueError(f"Bilinmeyen ortam: {ortam}")

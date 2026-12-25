@@ -15,7 +15,8 @@ fault injection, automated test engine with hardware abstraction, PDF reporting 
 | **29 test** | kısa devre, besleme, akım, UDP haberleşme (CRC-16, kayıp, sıra, gecikme), sensör, fonksiyon |
 | **9 / 9** | enjekte edilen arıza doğru testle yakalandı |
 | **0 / 20** | sağlam kartta yanlış alarm |
-| **43** | otomatik birim ve uçtan uca test (`pytest`) |
+| **49** | otomatik birim ve uçtan uca test (`pytest`), sahte seri kartla HIL testleri dahil |
+| **HIL** | ESP32 + MPU breadboard prototipinde gerçek donanımla çalıştırıldı ([sonuçlar](dokuman/hil_sonuclari.md)) |
 
 ---
 
@@ -28,7 +29,7 @@ fault injection, automated test engine with hardware abstraction, PDF reporting 
 6. [Kurulum](#kurulum)
 7. [Çalıştırma](#çalıştırma)
 8. [Proje yapısı](#proje-yapısı)
-9. [Gerçek karta geçiş](#gerçek-karta-geçiş)
+9. [Gerçek donanımda test (HIL)](#gerçek-donanımda-test-hil)
 
 ---
 
@@ -150,7 +151,8 @@ kod/
   protokol.py          telemetri paket formatı ve CRC-16/CCITT
   sanal_dut.py         sanal kart (DUT simülatörü) ve 8 arıza tipi
   istasyon/
-    donanim.py         donanım soyutlama katmanı (HAL)
+    donanim.py         donanım soyutlama katmanı (HAL): UDP, USB seri, elle ölçüm
+    seri_akis.py       seri hatta ikili paket + JSON ayırıcı
     testler.py         ATP test tanımları, sınırlar, olası arıza nedenleri
     motor.py           test motoru
     analiz.py          telemetri analizi (hız, CRC, kayıp, sıra, gecikme, sensör istatistikleri)
@@ -159,24 +161,43 @@ kod/
     pdf_rapor.py       PDF test raporu (reportlab)
   arayuz.py            Tkinter operatör arayüzü
   uygulama.py          masaüstü başlatıcı
-  test_et.py           komut satırından test
+  test_et.py           komut satırından test (--ortam sanal | hil)
+  seri_izle.py         gerçek kartın telemetrisini çözerek izleme, komut gönderme
   dogrulama.py         istasyon doğrulaması
-testler/               pytest: protokol, analiz, motor, rapor, sanal kart, uçtan uca
+testler/               pytest: protokol, analiz, motor, rapor, sanal kart, seri akış, HIL (sahte seri kart), uçtan uca
+firmware/              ESP32 kart yazılımı (C++, PlatformIO)
 kayitlar/ raporlar/    örnek test kayıtları ve PDF raporlar
 ```
 
-## Gerçek karta geçiş
+## Gerçek donanımda test (HIL)
 
-Test motoru ve test tanımları gerçek kartta değişmeden kullanılır; yalnızca
-[`donanim.py`](kod/istasyon/donanim.py) içindeki sınıflar değişir:
+Test motoru ve ATP gerçek kartta **değişmeden** kullanılır; yalnızca [`donanim.py`](kod/istasyon/donanim.py)
+içindeki sınıflar değişir. Prototip: ESP32 DevKit V1 + MPU modülü (breadboard), USB seri bağlantı.
 
-| Arayüz | Sanal | Gerçek donanım |
+| Arayüz | Sanal ortam | HIL ortamı (prototip) |
 |---|---|---|
-| `Multimetre` | sanal kartın `OLC_*` komutları | SCPI multimetre + fikstürde röle kartı (taslak hazır) |
-| `GucKaynagi` | kartı yeniden başlatma | SCPI güç kaynağı, akım sınırı 300 mA (taslak hazır) |
-| `DUTBaglantisi` | UDP | aynı UDP protokolü (ESP32 Wi-Fi) ya da J1 üzerinden UART (taslak hazır) |
+| `DUTBaglantisi` | UDP | `SeriDUTBaglantisi`: USB seri; ikili telemetri ve JSON yanıtlar aynı hatta ([`seri_akis.py`](kod/istasyon/seri_akis.py)) |
+| `Multimetre` | sanal kartın `OLC_*` komutları | `ElleMultimetre`: istasyon test noktasını söyler, operatör multimetreyle ölçüp girer |
+| `GucKaynagi` | kartı yeniden başlatma | `HilGucKaynagi`: operatör USB'yi çıkarır/takar, açılış RESET ile tekrarlanır |
 
-Sıradaki adım: kartı ürettirip ESP32 yazılımını aynı protokolle yazmak ve istasyonu gerçek kartla çalıştırmak (HIL).
+Kartın kendi ADC'si ölçü aleti yerine kullanılmaz: kart kendini ölçerse kendi arızasını gizleyebilir.
+
+**Firmware** ([`firmware/`](firmware/), C++ / PlatformIO): sanal kartla aynı 62 baytlık paket ve aynı komutlar,
+10 Hz telemetri, MPU-6050 ve MPU-6500 ailesi desteği, gerçek self-test (fabrika değerleriyle karşılaştırma),
+I2C hattı kilitlenince kurtarma, seri numarasının kalıcı belleğe yazılması (`SERI_YAZ`), I2C tanı komutu (`I2C_TANI`).
+
+**ATP Rev C** (HIL için): sensör kimliği 0x68 ya da 0x70; self-test sınırı sensör tipine göre (6050 ±%14, 6500 ±%50);
+operatörün yapmadığı elle ölçümler KALDI değil UYGULANMADI sayılır.
+
+```bash
+cd firmware && pio run -t upload && cd ..                     # firmware'i yükle
+python3 kod/seri_izle.py --komut "SERI_YAZ IMU-2026-0101"     # üretimde bir kez
+python3 kod/seri_izle.py --sure 10                            # telemetriyi çözerek izle
+python3 kod/test_et.py --ortam hil --seri IMU-2026-0101 --operator "Ad Soyad"
+python3 kod/arayuz.py --ortam hil --port /dev/ttyUSB0         # arayüzle
+```
+
+İlk gerçek donanım sonuçları ve HIL'in ortaya çıkardığı sorunlar: [dokuman/hil_sonuclari.md](dokuman/hil_sonuclari.md).
 
 ---
 

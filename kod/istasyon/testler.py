@@ -1,4 +1,4 @@
-"""ATP Rev B test tanımları: her test için ölçüm fonksiyonu, kabul sınırları ve olası arıza nedeni.
+"""ATP Rev C test tanımları: her test için ölçüm fonksiyonu, kabul sınırları ve olası arıza nedeni.
 
 Bu dosya ATP belgesinin koddaki karşılığıdır. Sınırlar burada tek bir yerde tutulur;
 ATP değişirse yalnızca bu tablo güncellenir.
@@ -13,7 +13,11 @@ from typing import Callable
 
 import protokol as p
 
-ATP_REVIZYON = "B"
+ATP_REVIZYON = "C"
+# Rev C (HIL prototipi): SNS-01 MPU-6500 ailesini (0x70) de kabul eder; SNS-02 sınırı sensör tipine göre
+# (MPU-6050 ±14 %, MPU-6500 veri sayfası ±50 %). Elle yapılmayan ölçümler UYGULANMADI sayılır.
+GECERLI_KIMLIKLER = {"0x68": "MPU-6050", "0x70": "MPU-6500"}
+SELFTEST_SINIRI = {"MPU-6050": 14.0, "MPU-6500": 50.0}
 
 
 @dataclass
@@ -96,7 +100,10 @@ def akim(b):
 
 
 def baglanti(b):
-    son = (b.guc_acilis or time.monotonic()) + 5.0
+    # Paketler varış zamanlarıyla kuyrukta bekler; süre güç verildiği andan ilk geçerli pakete kadar ölçülür.
+    # Arada operatör elle ölçüm yaptıysa (HIL) 5 s dolmuş olabilir: kuyruğa yine de en az 0,5 s bakılır.
+    acilis = b.guc_acilis or time.monotonic()
+    son = max(acilis + 5.0, time.monotonic() + 0.5)
     while time.monotonic() < son:
         paket = b.ist.dut.telemetri_bekle(son - time.monotonic())
         if paket is None:
@@ -105,8 +112,11 @@ def baglanti(b):
             p.coz(paket[1])
         except p.PaketHatasi:
             continue
-        return Olcum(paket[0] - b.guc_acilis)
-    return Olcum(None, detay="5 s içinde geçerli paket gelmedi")
+        gecen = paket[0] - acilis
+        if gecen > 5.0:
+            break
+        return Olcum(gecen)
+    return Olcum(None, detay="güç verildikten sonra 5 s içinde geçerli paket gelmedi")
 
 
 def kimlik(b):
@@ -152,7 +162,9 @@ def whoami(b):
         y = b.ist.dut.komut("WHOAMI")
         if y and y.get("durum") == "OK":
             d = y["deger"]
-            return Olcum(d, gecti=(d == "0x68"), detay=f"{deneme}. denemede okundu")
+            b.sensor = GECERLI_KIMLIKLER.get(d)
+            return Olcum(d, gecti=d in GECERLI_KIMLIKLER,
+                         detay=f"{deneme}. denemede okundu" + (f", {b.sensor}" if b.sensor else ""))
         b.son_whoami_hata = (y or {}).get("hata", "YANIT_YOK")
     return Olcum(b.son_whoami_hata, gecti=False, detay="3 denemede de okunamadı")
 
@@ -163,7 +175,10 @@ def selftest(b):
         return Olcum(None, detay=(y or {}).get("hata", "yanıt yok"))
     s = y["sapma_yuzde"]
     en = max(s, key=lambda k: abs(s[k]))
-    return Olcum(abs(s[en]), detay=f"en büyük sapma {en} ekseninde ({s[en]:+.1f} %)")
+    sensor = y.get("sensor") or getattr(b, "sensor", None) or "MPU-6050"
+    sinir = SELFTEST_SINIRI.get(sensor, 14.0)
+    return Olcum(abs(s[en]), gecti=abs(s[en]) <= sinir,
+                 detay=f"en büyük sapma {en} ekseninde ({s[en]:+.1f} %), {sensor} sınırı %{sinir:.0f}")
 
 
 def ivme_z(b):
@@ -285,14 +300,14 @@ def n_whoami(o):
         return "Sensör 3 denemede de zamanında yanıt vermedi: U2 beslemesi, C4/C5 ya da sensör arızası."
     if o.deger == "YANIT_YOK":
         return "Kart WHOAMI komutuna yanıt vermedi: firmware takılmış olabilir."
-    return (f"Sensör kimliği {o.deger} (beklenen 0x68): yanlış sensör takılmış ya da AD0 bacağı "
+    return (f"Sensör kimliği {o.deger} (beklenen 0x68 ya da 0x70): yanlış sensör takılmış ya da AD0 bacağı "
             "yanlış bağlı (AD0=1 ise adres 0x69 olur).")
 
 
 def n_selftest(o):
     if not gecerli_mi(o.deger):
         return f"Self-test yapılamadı ({o.detay}): sensöre erişilemiyor."
-    return (f"Self-test sapması %{sayi(o.deger, 1)} (sınır %14): sensörün mekanik yapısı hasarlı. "
+    return (f"Self-test sapması %{sayi(o.deger, 1)} ({o.detay.split(', ')[-1]}): sensörün mekanik yapısı hasarlı. "
             "U2 değiştirilmeli.")
 
 
@@ -332,7 +347,7 @@ def n_reset(o):
 
 
 # ============================================================================
-# ATP Rev B test listesi (uygulama sırası)
+# ATP Rev C test listesi (uygulama sırası)
 # ============================================================================
 G1, G2, G3, G4, G5 = "Ön kontroller", "Güç", "Haberleşme", "Sensör", "Fonksiyon"
 
@@ -364,9 +379,9 @@ TESTLER = [
                gerilim("TP7", "TP8"), n_seviye("UART")),
 
     TestTanimi("SNS-01", "Sensör algılama (I2C)", G4, "—", None, None, "", True, "S/F", whoami, n_whoami,
-               kriter_metni="= 0x68"),
+               kriter_metni="0x68 / 0x70"),
     TestTanimi("SNS-02", "Sensör self-test", G4, "—", None, 14, "%", False, "S/F", selftest, n_selftest,
-               kriter_metni="|sapma| ≤ 14 %", basamak=1),
+               kriter_metni="|sapma| ≤ 14 % (6500: 50 %)", basamak=1),
     TestTanimi("SNS-03", "İvme doğruluğu (yatayda Z = 1 g)", G4, "—", 0.95, 1.05, "g", False, "S/F", ivme_z, n_ivme, basamak=3),
     TestTanimi("SNS-04", "Jiroskop sıfır noktası (x/y/z)", G4, "—", -20, 20, "°/s", False, "S/F",
                analiz(lambda a: [a.ortalama(e) for e in ("gx", "gy", "gz")]), n_gyro0),

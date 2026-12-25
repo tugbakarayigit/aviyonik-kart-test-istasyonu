@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from . import analiz as analiz_modulu
-from .donanim import Istasyon, OlcumHatasi
+from .donanim import Istasyon, OlcumHatasi, OlcumYapilmadi
 from .testler import ATP_REVIZYON, TESTLER, Olcum, TestTanimi, gecerli_mi, sayi
 
 GECTI, KALDI, ATLANDI, UYGULANMADI = "GEÇTİ", "KALDI", "ATLANDI", "UYGULANMADI"
-YAZILIM_SURUMU = "0.8.0"
+YAZILIM_SURUMU = "0.9.0"
 
 
 @dataclass
@@ -71,12 +71,13 @@ class Baglam:
         self.firmware = None
         self.guc_acilis = None
         self.son_whoami_hata = None
+        self.sensor = None
         self._analiz = None
 
     def analiz(self):
         """Telemetriyi bir kez kaydeder; sonraki testler aynı kaydı kullanır."""
         if self._analiz is None:
-            self.bilgi(f"{self.yakalama_suresi:.0f} s boyunca UDP telemetri dinleniyor...")
+            self.bilgi(f"{self.yakalama_suresi:.0f} s boyunca telemetri dinleniyor...")
             self.ist.dut.telemetri_temizle()
             t0 = time.monotonic()
             paketler = self.ist.dut.telemetri_topla(self.yakalama_suresi)
@@ -131,6 +132,13 @@ class TestMotoru:
                 olcum_hatasi = None
                 try:
                     o = t.olc(b)
+                except OlcumYapilmadi as e:
+                    s.sonuc = UYGULANMADI
+                    s.neden = f"Ölçüm yapılmadı ({e})."
+                    s.sure_s = time.monotonic() - bas
+                    rapor.sonuclar.append(s)
+                    ilerleme(sira, len(self.testler), s)
+                    continue
                 except OlcumHatasi as e:
                     olcum_hatasi = str(e)
                     o = Olcum(None, gecti=False, detay=olcum_hatasi)
